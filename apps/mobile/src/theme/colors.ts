@@ -33,3 +33,17 @@ export const darkColors = {
 };
 
 export type ThemeColors = typeof lightColors;
+
+/**
+ * Brand surface colours. These stay the same in light and dark mode because the
+ * launch moment always uses the brand surface. `night` must match
+ * `expo-splash-screen.backgroundColor` in app.json so the hand-off from the
+ * native launch screen to the animated splash has no colour flash.
+ */
+export const brandColors = {
+  night: "#071A27",
+  ring: "#77D9AD",
+  ringTrack: "rgba(119, 217, 173, 0.16)",
+  signal: "#F2A66D",
+  ink: "#F2F5EF",
+};

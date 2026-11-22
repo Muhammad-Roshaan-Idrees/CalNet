@@ -6,7 +6,9 @@ import {
   Stack,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useFonts } from 'expo-font';
 
 import {
@@ -24,9 +26,11 @@ import {
   Manrope_800ExtraBold,
 } from '@expo-google-fonts/manrope';
 
+import { SplashOverlay } from '@/features/splash/SplashOverlay';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { darkColors, lightColors } from '@/theme';
+import { brandColors, darkColors, lightColors } from '@/theme';
 
+// Keep the native launch screen (brand colour only) up until the animated overlay has laid out.
 SplashScreen.preventAutoHideAsync();
 
 const CalNetLightTheme = {
@@ -70,13 +74,22 @@ export default function RootLayout() {
     'Manrope-ExtraBold': Manrope_800ExtraBold,
   });
 
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
+  const [showSplash, setShowSplash] = useState(true);
 
-  if (!fontsLoaded && !fontError) {
+  // 0 while the splash covers the app, 1 once revealed. The app content scales up
+  // into place as the splash leaves, so the hand-off reads as one continuous motion.
+  const reveal = useSharedValue(0);
+  const contentStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: interpolate(reveal.value, [0, 1], [0.94, 1]) }],
+  }));
+
+  // Add future startup work here (e.g. restoring the Supabase session).
+  const isAppReady = fontsLoaded || Boolean(fontError);
+
+  const hideNativeSplash = useCallback(() => SplashScreen.hide(), []);
+  const finishSplash = useCallback(() => setShowSplash(false), []);
+
+  if (!isAppReady) {
     return null;
   }
 
@@ -84,7 +97,26 @@ export default function RootLayout() {
     <ThemeProvider
       value={colorScheme === 'dark' ? CalNetDarkTheme : CalNetLightTheme}
     >
-      <Stack screenOptions={{ headerShown: false }} />
+      <View style={styles.root}>
+        <Animated.View style={[styles.root, contentStyle]}>
+          <Stack screenOptions={{ headerShown: false }} />
+        </Animated.View>
+        {showSplash && (
+          <SplashOverlay
+            isAppReady={isAppReady}
+            reveal={reveal}
+            onLayout={hideNativeSplash}
+            onFinish={finishSplash}
+          />
+        )}
+      </View>
     </ThemeProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: brandColors.night,
+  },
+});

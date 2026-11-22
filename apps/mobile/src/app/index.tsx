@@ -1,9 +1,10 @@
-
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppButton, AppCard, AppInput, AppText } from '@/components/ui';
 import { spacing } from '@/theme';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
+// Temporary first screen behind the animated splash (SplashOverlay in _layout.tsx).
+// Replaced by the onboarding / sign-in flow next.
 export default function ComponentPreview() {
   const { colors } = useAppTheme();
 
