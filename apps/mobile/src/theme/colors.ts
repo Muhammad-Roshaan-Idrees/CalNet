@@ -3,8 +3,15 @@ export const lightColors = {
   surface: "#FFFFFF",
   soft: "#EEF2EA",
   text: "#202B27",
-  muted: "#718078",
+  // 5.2:1 on background: passes WCAG AA for body text (the old #718078 was 3.9:1).
+  muted: "#5F6D66",
   border: "#E5E9E1",
+  // Input and control outlines: visible against white surfaces.
+  borderStrong: "#B9C2B6",
+  // Error text and outlines: 5.6:1 on background.
+  danger: "#B4412C",
+  // Backdrop behind sheets and dialogs.
+  scrim: "rgba(16, 26, 22, 0.4)",
   primary: "#174C3C",
   onPrimary: "#FFFFFF",
   accent: "#77D9AD",
@@ -22,6 +29,9 @@ export const darkColors = {
   text: "#F2F5EF",
   muted: "#A0ADA4",
   border: "#304037",
+  borderStrong: "#4A5B51",
+  danger: "#F2A08F",
+  scrim: "rgba(0, 0, 0, 0.55)",
   primary: "#A8BFA9",
   onPrimary: "#14251C",
   accent: "#77D9AD",
