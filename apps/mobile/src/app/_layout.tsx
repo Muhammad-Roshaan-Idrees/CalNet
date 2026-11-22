@@ -1,12 +1,12 @@
-
 import {
   DarkTheme,
   DefaultTheme,
   ThemeProvider,
   Stack,
+  type Href,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useFonts } from 'expo-font';
@@ -18,19 +18,19 @@ import {
   DMSans_700Bold,
 } from '@expo-google-fonts/dm-sans';
 
-import {
-  Manrope_400Regular,
-  Manrope_500Medium,
-  Manrope_600SemiBold,
-  Manrope_700Bold,
-  Manrope_800ExtraBold,
-} from '@expo-google-fonts/manrope';
+// Only the weights the app uses: every extra font delays the first screen.
+import { Manrope_800ExtraBold } from '@expo-google-fonts/manrope';
 
+import { OnboardingContext, type OnboardingIntent } from '@/features/onboarding/onboarding-context';
+import {
+  clearOnboarded,
+  markOnboarded,
+  readHasOnboarded,
+} from '@/features/onboarding/onboarding-storage';
 import { SplashOverlay } from '@/features/splash/SplashOverlay';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { brandColors, darkColors, lightColors } from '@/theme';
 
-// Keep the native launch screen (brand colour only) up until the animated overlay has laid out.
 SplashScreen.preventAutoHideAsync();
 
 const CalNetLightTheme = {
@@ -67,24 +67,42 @@ export default function RootLayout() {
     'DMSans-Medium': DMSans_500Medium,
     'DMSans-SemiBold': DMSans_600SemiBold,
     'DMSans-Bold': DMSans_700Bold,
-    Manrope: Manrope_400Regular,
-    'Manrope-Medium': Manrope_500Medium,
-    'Manrope-SemiBold': Manrope_600SemiBold,
-    'Manrope-Bold': Manrope_700Bold,
     'Manrope-ExtraBold': Manrope_800ExtraBold,
   });
 
   const [showSplash, setShowSplash] = useState(true);
 
-  // 0 while the splash covers the app, 1 once revealed. The app content scales up
-  // into place as the splash leaves, so the hand-off reads as one continuous motion.
   const reveal = useSharedValue(0);
   const contentStyle = useAnimatedStyle(() => ({
     transform: [{ scale: interpolate(reveal.value, [0, 1], [0.94, 1]) }],
   }));
 
-  // Add future startup work here (e.g. restoring the Supabase session).
-  const isAppReady = fontsLoaded || Boolean(fontError);
+  // Read while the splash plays, so the first screen is decided before it leaves.
+  const [hasOnboarded, setHasOnboarded] = useState<boolean | null>(null);
+  useEffect(() => {
+    readHasOnboarded().then(setHasOnboarded);
+  }, []);
+
+  // Where onboarding hands over to, chosen by the button the user tapped.
+  const [postOnboardingRoute, setPostOnboardingRoute] = useState<Href>('/sign-up');
+
+  const onboardingActions = useMemo(
+    () => ({
+      complete: (intent: OnboardingIntent) => {
+        // TODO(auth): send 'sign-in' to the sign-in screen once it exists.
+        setPostOnboardingRoute(intent === 'sign-up' ? '/sign-up' : '/');
+        setHasOnboarded(true);
+        markOnboarded();
+      },
+      reset: () => {
+        setHasOnboarded(false);
+        clearOnboarded();
+      },
+    }),
+    [],
+  );
+
+  const isAppReady = (fontsLoaded || Boolean(fontError)) && hasOnboarded !== null;
 
   const hideNativeSplash = useCallback(() => SplashScreen.hide(), []);
   const finishSplash = useCallback(() => setShowSplash(false), []);
@@ -99,7 +117,22 @@ export default function RootLayout() {
     >
       <View style={styles.root}>
         <Animated.View style={[styles.root, contentStyle]}>
-          <Stack screenOptions={{ headerShown: false }} />
+          <OnboardingContext.Provider value={onboardingActions}>
+            <Stack screenOptions={{ headerShown: false }}>
+              {/* Explicit redirects: without them the router's fallback starts at the
+                  guarded `index` and can end on an empty screen. */}
+              <Stack.Protected guard={!hasOnboarded} redirectTo={postOnboardingRoute}>
+                <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+              </Stack.Protected>
+              <Stack.Protected guard={Boolean(hasOnboarded)} redirectTo="/onboarding">
+                <Stack.Screen name="index" options={{ animation: 'fade' }} />
+                <Stack.Screen name="sign-up" options={{ animation: 'fade' }} />
+                <Stack.Screen name="verify-email" />
+                <Stack.Screen name="profile-setup" />
+              </Stack.Protected>
+              <Stack.Screen name="legal/[document]" />
+            </Stack>
+          </OnboardingContext.Provider>
         </Animated.View>
         {showSplash && (
           <SplashOverlay

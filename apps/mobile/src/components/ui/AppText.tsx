@@ -1,6 +1,11 @@
 
 import { Text, type TextProps, StyleSheet } from 'react-native';
-import { lightColors, typography } from '@/theme';
+import { useAppTheme } from '@/hooks/use-app-theme';
+import { typography } from '@/theme';
+
+/** Headlines grow with the system text size, but capped so a 36pt title can't overflow. */
+const DISPLAY_SIZE_THRESHOLD = 24;
+const DISPLAY_MAX_SCALE = 1.3;
 
 type AppTextProps = TextProps & {
   variant?: keyof typeof typography.sizes;
@@ -13,11 +18,13 @@ export function AppText({
   children,
   variant = 'md',
   weight = 'regular',
-  color = lightColors.text,
+  color,
   align = 'left',
   style,
+  maxFontSizeMultiplier,
   ...props
 }: AppTextProps) {
+  const { colors } = useAppTheme();
   const fontFamily = {
     regular: 'DMSans',
     medium: 'DMSans-Medium',
@@ -29,12 +36,16 @@ export function AppText({
   return (
     <Text
       {...props}
+      maxFontSizeMultiplier={
+        maxFontSizeMultiplier ??
+        (typography.sizes[variant] >= DISPLAY_SIZE_THRESHOLD ? DISPLAY_MAX_SCALE : undefined)
+      }
       style={[
         styles.text,
         {
           fontSize: typography.sizes[variant],
           fontFamily,
-          color,
+          color: color ?? colors.text,
           textAlign: align,
         },
         style,
