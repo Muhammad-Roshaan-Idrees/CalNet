@@ -5,7 +5,8 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
-import { lightColors, radius, spacing } from '@/theme';
+import { useAppTheme } from '@/hooks/use-app-theme';
+import { radius, spacing } from '@/theme';
 
 type AppCardProps = ViewProps & {
   padding?: number;
@@ -18,12 +19,14 @@ export function AppCard({
   style,
   ...props
 }: AppCardProps) {
+  const { colors } = useAppTheme();
+
   return (
     <View
       {...props}
       style={[
         styles.card,
-        { padding },
+        { padding, backgroundColor: colors.surface, borderColor: colors.border },
         style,
       ]}
     >
@@ -34,9 +37,7 @@ export function AppCard({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: lightColors.surface,
     borderRadius: radius.xl,
     borderWidth: 1,
-    borderColor: lightColors.border,
   },
 });

@@ -1,11 +1,14 @@
-
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppButton, AppCard, AppInput, AppText } from '@/components/ui';
 import { spacing } from '@/theme';
 import { useAppTheme } from '@/hooks/use-app-theme';
+import { useOnboarding } from '@/features/onboarding/onboarding-context';
 
+// Temporary first screen behind the animated splash (SplashOverlay in _layout.tsx).
+// Replaced by the onboarding / sign-in flow next.
 export default function ComponentPreview() {
   const { colors } = useAppTheme();
+  const { reset: resetOnboarding } = useOnboarding();
 
   return (
     <ScrollView
@@ -60,6 +63,10 @@ export default function ComponentPreview() {
           onPress={() => {}}
         />
       </View>
+
+      {__DEV__ && (
+        <AppButton title="Reset onboarding (dev)" variant="outline" onPress={resetOnboarding} />
+      )}
     </ScrollView>
   );
 }
