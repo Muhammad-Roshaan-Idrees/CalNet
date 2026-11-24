@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
-import { BrandWordmark } from '@/components/brand/BrandWordmark';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import { AppButton, AppCard, AppIcon, AppText, ProgressBar, ProgressRing, Screen } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { RADIUS, SPACING } from '@/theme';
@@ -22,7 +22,7 @@ export function WelcomeScreen() {
         </>
       }
     >
-      <BrandWordmark />
+      <BrandLogo />
       <View style={styles.hero}>
         <AppText variant="display" accessibilityRole="header">
           Eat well.{'\n'}Train smart.
