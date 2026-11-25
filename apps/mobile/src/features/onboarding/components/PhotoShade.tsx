@@ -7,7 +7,7 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
  */
 export function PhotoShade() {
   return (
-    <Svg style={StyleSheet.absoluteFill} preserveAspectRatio="none" pointerEvents="none">
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} preserveAspectRatio="none" pointerEvents="none">
       <Defs>
         <LinearGradient id="onboarding-shade" x1="0" y1="0" x2="0" y2="1">
           <Stop offset="0" stopColor="#04161A" stopOpacity={0.55} />

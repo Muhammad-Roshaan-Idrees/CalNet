@@ -2,18 +2,16 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
   interpolate,
-  useAnimatedRef,
-  useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { scheduleOnRN } from 'react-native-worklets';
 
 import { MARK_ASPECT_RATIO, MARK_SOURCE } from '@/components/brand/logo-asset';
 import { useAppTheme } from '@/hooks/use-app-theme';
@@ -23,6 +21,7 @@ import { OnboardingCta } from '../components/OnboardingCta';
 import { OnboardingPage, PHOTO_HEADER_HEIGHT, PHOTO_INSET } from '../components/OnboardingPage';
 import { OnboardingProgressBar } from '../components/OnboardingProgressBar';
 import { ONBOARDING_SLIDES } from '../data/onboarding-slides';
+import { useSwipePager } from '../lib/use-swipe-pager';
 import { useOnboarding } from '../providers/onboarding-provider';
 
 const LAST_INDEX = ONBOARDING_SLIDES.length - 1;
@@ -34,8 +33,9 @@ const ENTRANCE_DURATION = 1100;
 
 /**
  * First-launch introduction: three swipeable slides (Nutrition, Fitness, Expert care).
- * A single scroll position drives every layer (progress line, photo parallax, floating
- * cards and text) so the screen moves with the finger. Shown once per device.
+ * A single pager position drives every layer (progress line, photo parallax, floating
+ * cards and text) so the screen moves with the finger. A short swipe or quick flick turns
+ * the page. Shown once per device.
  */
 export function OnboardingScreen() {
   const router = useRouter();
@@ -44,10 +44,8 @@ export function OnboardingScreen() {
   const insets = useSafeAreaInsets();
   const isReducedMotion = useReducedMotion();
   const { completeOnboarding } = useOnboarding();
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const progress = useSharedValue(0);
+  const { progress, activeIndex, gesture, goTo } = useSwipePager(ONBOARDING_SLIDES.length, width);
   const entrance = useSharedValue(isReducedMotion ? 1 : 0);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [pagerHeight, setPagerHeight] = useState(0);
 
   const isLastSlide = activeIndex === LAST_INDEX;
@@ -63,17 +61,6 @@ export function OnboardingScreen() {
     entrance.set(withTiming(1, { duration: ENTRANCE_DURATION, easing: Easing.bezier(...EASING.enter) }));
   }, [entrance, isReducedMotion]);
 
-  const scrollHandler = useAnimatedScrollHandler({
-    onScroll: (event) => {
-      if (width === 0) return;
-      const position = event.contentOffset.x / width;
-      progress.set(position);
-      const nearest = Math.round(position);
-      // Settle the active slide as soon as it is mostly in view, not only when the swipe ends.
-      if (Math.abs(position - nearest) < 0.35) scheduleOnRN(setActiveIndex, nearest);
-    },
-  });
-
   const finishOnboarding = async (destination: '/sign-up' | '/sign-in') => {
     await completeOnboarding();
     router.replace(destination);
@@ -84,9 +71,10 @@ export function OnboardingScreen() {
       void finishOnboarding('/sign-up');
       return;
     }
-    scrollRef.current?.scrollTo({ x: (activeIndex + 1) * width, animated: true });
+    goTo(activeIndex + 1);
   };
 
+  const trackStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -progress.get() * width }] }));
   const skipStyle = useAnimatedStyle(() => ({
     opacity: interpolate(progress.get(), [LAST_INDEX - 0.7, LAST_INDEX - 0.2], [1, 0], 'clamp'),
   }));
@@ -102,18 +90,11 @@ export function OnboardingScreen() {
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={styles.pager} onLayout={(event: LayoutChangeEvent) => setPagerHeight(event.nativeEvent.layout.height)}>
         {pagerHeight > 0 ? (
-          <Animated.ScrollView
-            ref={scrollRef}
-            horizontal
-            pagingEnabled
-            bounces={false}
-            overScrollMode="never"
-            showsHorizontalScrollIndicator={false}
-            onScroll={scrollHandler}
-            scrollEventThrottle={16}
-            contentContainerStyle={{ paddingTop: photoTop }}
-            accessibilityLabel="Introduction"
-          >
+          <GestureDetector gesture={gesture}>
+            <Animated.View
+              style={[styles.track, { width: width * ONBOARDING_SLIDES.length, paddingTop: photoTop }, trackStyle]}
+              accessibilityLabel="Introduction"
+            >
             {ONBOARDING_SLIDES.map((slide, index) => (
               <OnboardingPage
                 key={slide.id}
@@ -127,7 +108,8 @@ export function OnboardingScreen() {
                 motionScale={motionScale}
               />
             ))}
-          </Animated.ScrollView>
+            </Animated.View>
+          </GestureDetector>
         ) : null}
 
         {/* Fixed over the photo: it stays put while the slides move underneath. */}
@@ -181,7 +163,8 @@ const BADGE_SIZE = 30;
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  pager: { flex: 1 },
+  pager: { flex: 1, overflow: 'hidden' },
+  track: { flex: 1, flexDirection: 'row' },
   chrome: {
     position: 'absolute',
     height: PHOTO_HEADER_HEIGHT,
