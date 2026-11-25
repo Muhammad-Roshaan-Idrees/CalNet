@@ -5,3 +5,4 @@ export { EASING, MOTION, type BezierCurve } from './motion';
 export { RADIUS } from './radius';
 export { SCREEN_GUTTER, SPACING, TOUCH_TARGET } from './spacing';
 export { TYPOGRAPHY, type TypographyVariant } from './typography';
+export { DEFAULT_APPEARANCE, ThemeProvider, useAppTheme, type AppearancePreference, type AppTheme } from './theme-provider';

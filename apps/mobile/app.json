@@ -25,15 +25,16 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F4FBF6",
+          "backgroundColor": "#FFFFFF",
           "image": "./assets/images/brand/splash-blank.png",
           "imageWidth": 76,
           "dark": {
-            "backgroundColor": "#0E1512",
+            "backgroundColor": "#FFFFFF",
             "image": "./assets/images/brand/splash-blank.png"
           }
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

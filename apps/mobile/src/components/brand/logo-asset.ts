@@ -14,6 +14,12 @@ export const LOGO_SOURCES: Record<'light' | 'dark', number> = {
   dark: require('@/assets/images/brand/calnet-logo-dark.png'),
 };
 
+/** The symbol on its own (leaf, cross and orbit), cropped tight on a transparent canvas. */
+export const MARK_SOURCE: number = require('@/assets/images/brand/calnet-mark.png');
+
+/** Width ÷ height of `MARK_SOURCE`. */
+export const MARK_ASPECT_RATIO = 616 / 552;
+
 export type LogoLayout = {
   /** Full asset size, including the transparent margin. */
   assetWidth: number;

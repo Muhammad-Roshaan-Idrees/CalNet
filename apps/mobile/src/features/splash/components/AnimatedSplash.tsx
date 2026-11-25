@@ -1,6 +1,7 @@
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   interpolate,
@@ -8,192 +9,169 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
+  withRepeat,
+  withSequence,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { AppText } from '@/components/ui';
-import { useAppTheme } from '@/hooks/use-app-theme';
-import { EASING, RADIUS, SPACING, type BezierCurve } from '@/theme';
+import { BRAND_COLORS, EASING, FONT_FAMILY, SPACING } from '@/theme';
 
 import {
-  SPLASH_EXIT_DURATION,
-  SPLASH_INTRO_DURATION,
+  SPLASH_EXIT,
+  SPLASH_MIN_DURATION,
   SPLASH_REDUCED_MOTION_DURATION,
-  SPLASH_RISE_DISTANCE,
+  SPLASH_SLOW_HINT_DELAY,
   SPLASH_TIMELINE,
 } from '../lib/splash-timeline';
-import { DARK_SPLASH_PALETTE, LIGHT_SPLASH_PALETTE } from '../splash-tokens';
-import { SplashBackdrop } from './SplashBackdrop';
-import { SplashLogo } from './SplashLogo';
+import { PulseMark } from './PulseMark';
+import { SplashWordmark } from './SplashWordmark';
 
-/** Visible logo width from the design (340 on a 390-wide screen). */
-const LOGO_MAX_WIDTH = 340;
-/** Space between the content and the bottom edge, and the optical lift of the centre stack. */
-const BOTTOM_OFFSET = 64;
-const PROGRESS_TRACK_WIDTH = 120;
-const PROGRESS_TRACK_HEIGHT = 4;
+const MARK_SIZE = 104;
+const TAGLINE_COLOR = '#5B6E71';
+const HINT_COLOR = '#8A9A9C';
 
 type AnimatedSplashProps = {
-  /** True once start-up work (session restore, fonts, config) has finished. */
+  /** True once start-up work (saved session, theme, fonts, images) has finished. */
   isAppReady: boolean;
-  /** Called after the exit fade, when the splash can be unmounted. */
+  /** Fonts load first; the wordmark waits for them so it never changes typeface mid-animation. */
+  isFontReady: boolean;
+  /** Called after the exit, when the splash can be unmounted. */
   onFinish: () => void;
 };
 
 /**
- * Branded intro shown over the navigator on cold start.
+ * Branded intro on a cold start only: it is mounted once by the root layout, so returning
+ * to the app from the background never replays it. Start-up work runs underneath, and the
+ * splash leaves only when that work is done and the intro has finished playing.
  *
- * The native splash (configured in `app.json`) shows only the background colour, so
- * this screen can take over on its first frame and play the intro from a blank canvas.
- * It leaves once the intro has played and `isAppReady` is true.
+ * The native splash (app.json) is a plain white canvas, so this takes over seamlessly.
  */
-export function AnimatedSplash({ isAppReady, onFinish }: AnimatedSplashProps) {
-  const { isDark } = useAppTheme();
-  const palette = isDark ? DARK_SPLASH_PALETTE : LIGHT_SPLASH_PALETTE;
-  const { width: screenWidth } = useWindowDimensions();
+export function AnimatedSplash({ isAppReady, isFontReady, onFinish }: AnimatedSplashProps) {
   const insets = useSafeAreaInsets();
   const isReducedMotion = useReducedMotion();
   const [isIntroComplete, setIntroComplete] = useState(false);
+  const [isSlowHintVisible, setSlowHintVisible] = useState(false);
 
-  const backdropProgress = useSharedValue(0);
   const markProgress = useSharedValue(0);
-  const revealProgress = useSharedValue(0);
   const taglineProgress = useSharedValue(0);
-  const progressGroupProgress = useSharedValue(0);
-  const progressFill = useSharedValue(0);
-  const visibility = useSharedValue(1);
-
-  // Width is 0 during server rendering on web; fall back to the design width there.
-  const logoWidth = screenWidth > 0 ? Math.min(LOGO_MAX_WIDTH, screenWidth - SPACING.lg * 2) : LOGO_MAX_WIDTH;
+  const contentExit = useSharedValue(0);
+  const canvasExit = useSharedValue(0);
 
   useEffect(() => {
-    // Reanimated honours the system Reduce Motion setting, so these resolve instantly there.
-    playStep(backdropProgress, SPLASH_TIMELINE.backdrop, EASING.exit);
-    playStep(markProgress, SPLASH_TIMELINE.logoMark, EASING.enter);
-    playStep(revealProgress, SPLASH_TIMELINE.wordmarkReveal, EASING.emphasized);
-    playStep(taglineProgress, SPLASH_TIMELINE.tagline, EASING.enter);
-    playStep(progressGroupProgress, SPLASH_TIMELINE.progressGroup, EASING.exit);
-    playStep(progressFill, SPLASH_TIMELINE.progressFill, EASING.emphasized);
-
+    if (isReducedMotion) {
+      markProgress.set(1);
+      taglineProgress.set(1);
+    } else {
+      play(markProgress, SPLASH_TIMELINE.mark);
+      play(taglineProgress, SPLASH_TIMELINE.tagline);
+    }
     const introTimer = setTimeout(
       () => setIntroComplete(true),
-      isReducedMotion ? SPLASH_REDUCED_MOTION_DURATION : SPLASH_INTRO_DURATION,
+      isReducedMotion ? SPLASH_REDUCED_MOTION_DURATION : SPLASH_MIN_DURATION,
     );
-    return () => clearTimeout(introTimer);
+    const hintTimer = setTimeout(() => setSlowHintVisible(true), SPLASH_SLOW_HINT_DELAY);
+    return () => {
+      clearTimeout(introTimer);
+      clearTimeout(hintTimer);
+    };
     // Plays once on mount; shared values are stable references.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!isIntroComplete || !isAppReady) return;
-    visibility.set(
-      withTiming(0, { duration: SPLASH_EXIT_DURATION, easing: Easing.bezier(...EASING.exit) }, (isFinished) => {
-        if (isFinished) scheduleOnRN(onFinish);
-      }),
+    play(contentExit, SPLASH_EXIT.content, EASING.exit);
+    canvasExit.set(
+      withDelay(
+        SPLASH_EXIT.canvas.delay,
+        withTiming(1, { duration: SPLASH_EXIT.canvas.duration, easing: Easing.bezier(...EASING.exit) }, (isFinished) => {
+          if (isFinished) scheduleOnRN(onFinish);
+        }),
+      ),
     );
-  }, [isIntroComplete, isAppReady, onFinish, visibility]);
+  }, [isIntroComplete, isAppReady, onFinish, contentExit, canvasExit]);
 
-  const rootStyle = useAnimatedStyle(() => ({ opacity: visibility.get() }));
+  const canvasStyle = useAnimatedStyle(() => ({ opacity: 1 - canvasExit.get() }));
+  const contentStyle = useAnimatedStyle(() => ({
+    opacity: 1 - contentExit.get(),
+    transform: [{ scale: interpolate(contentExit.get(), [0, 1], [1, 1.06]) }],
+  }));
   const taglineStyle = useAnimatedStyle(() => ({
     opacity: taglineProgress.get(),
-    transform: [{ translateY: interpolate(taglineProgress.get(), [0, 1], [SPLASH_RISE_DISTANCE, 0]) }],
+    transform: [{ translateY: interpolate(taglineProgress.get(), [0, 1], [8, 0]) }],
   }));
-  const progressGroupStyle = useAnimatedStyle(() => ({ opacity: progressGroupProgress.get() }));
-  const progressFillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: progressFill.get() }] }));
 
   return (
     <Animated.View
-      style={[styles.root, { backgroundColor: palette.background }, rootStyle]}
+      style={[styles.root, { backgroundColor: BRAND_COLORS.splash }, canvasStyle]}
       // Hide the native splash only once this view has painted, so there is no flash between them.
       onLayout={() => SplashScreen.hide()}
       accessibilityViewIsModal
     >
-      <SplashBackdrop washes={palette.washes} progress={backdropProgress} />
-
-      <View style={styles.centerStack}>
-        <SplashLogo
-          width={logoWidth}
-          isDark={isDark}
-          markProgress={markProgress}
-          revealProgress={revealProgress}
-        />
-        <Animated.View style={taglineStyle}>
-          <AppText variant="body" align="center" style={[styles.tagline, { color: palette.tagline }]}>
-            Eat well. Move more. Ask an expert.
-          </AppText>
-        </Animated.View>
-      </View>
-
-      <Animated.View
-        style={[styles.progressGroup, { bottom: BOTTOM_OFFSET + insets.bottom }, progressGroupStyle]}
-      >
-        <View
-          accessible
-          accessibilityRole="progressbar"
-          accessibilityLabel="Loading CalNet"
-          style={[styles.progressTrack, { backgroundColor: palette.progressTrack }]}
-        >
-          <Animated.View
-            style={[
-              styles.progressFill,
-              { backgroundColor: palette.progressFill, boxShadow: palette.progressGlow },
-              progressFillStyle,
-            ]}
-          />
+      <StatusBar style="dark" />
+      <Animated.View style={[styles.center, contentStyle]}>
+        <PulseMark size={MARK_SIZE} progress={markProgress} isReducedMotion={isReducedMotion} />
+        <View style={styles.wordmark}>
+          <SplashWordmark isFontReady={isFontReady} isReducedMotion={isReducedMotion} />
         </View>
-        <AppText variant="caption" align="center" style={{ color: palette.caption }}>
-          Setting up your day…
-        </AppText>
+        <Animated.View style={taglineStyle}>
+          <Text style={[styles.tagline, isFontReady && styles.taglineBrandFont]}>
+            Nutrition · Fitness · Expert care
+          </Text>
+        </Animated.View>
       </Animated.View>
+
+      {isSlowHintVisible && !isAppReady ? (
+        <SlowStartHint bottom={insets.bottom + SPACING.xxxl} isFontReady={isFontReady} />
+      ) : null}
     </Animated.View>
   );
 }
 
-/** Animates a 0 → 1 shared value along one timeline step. */
-function playStep(
+/** Shown only when start-up is slower than the intro, so a fast launch stays clean. */
+function SlowStartHint({ bottom, isFontReady }: { bottom: number; isFontReady: boolean }) {
+  const appear = useSharedValue(0);
+  const breathe = useSharedValue(0);
+
+  useEffect(() => {
+    appear.set(withTiming(1, { duration: 360 }));
+    breathe.set(withRepeat(withSequence(withTiming(1, { duration: 700 }), withTiming(0, { duration: 700 })), -1));
+  }, [appear, breathe]);
+
+  const style = useAnimatedStyle(() => ({ opacity: appear.get() * interpolate(breathe.get(), [0, 1], [0.55, 1]) }));
+
+  return (
+    <Animated.View style={[styles.hint, { bottom }, style]} accessibilityLiveRegion="polite">
+      <Text style={[styles.hintText, isFontReady && styles.hintBrandFont]}>Preparing your day…</Text>
+    </Animated.View>
+  );
+}
+
+function play(
   value: SharedValue<number>,
   step: { delay: number; duration: number },
-  curve: BezierCurve,
+  curve: readonly [number, number, number, number] = EASING.emphasized,
 ) {
   value.set(withDelay(step.delay, withTiming(1, { duration: step.duration, easing: Easing.bezier(...curve) })));
 }
 
 const styles = StyleSheet.create({
-  root: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 1,
-  },
-  centerStack: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: SPACING.lg,
-    paddingBottom: BOTTOM_OFFSET,
-  },
+  root: { ...StyleSheet.absoluteFill, zIndex: 10 },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: SPACING.xxxl },
+  wordmark: { marginTop: SPACING.sm },
   tagline: {
-    marginTop: SPACING.lg,
-    lineHeight: 24,
+    marginTop: SPACING.md,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 2,
+    textTransform: 'uppercase',
+    color: TAGLINE_COLOR,
   },
-  progressGroup: {
-    position: 'absolute',
-    left: SPACING.lg,
-    right: SPACING.lg,
-    alignItems: 'center',
-    gap: SPACING.md,
-  },
-  progressTrack: {
-    width: PROGRESS_TRACK_WIDTH,
-    height: PROGRESS_TRACK_HEIGHT,
-    borderRadius: RADIUS.pill,
-    overflow: 'hidden',
-  },
-  progressFill: {
-    width: '100%',
-    height: '100%',
-    borderRadius: RADIUS.pill,
-    transformOrigin: 'left center',
-  },
+  taglineBrandFont: { fontFamily: FONT_FAMILY.bodySemiBold },
+  hint: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  hintText: { fontSize: 13, lineHeight: 18, color: HINT_COLOR },
+  hintBrandFont: { fontFamily: FONT_FAMILY.bodyMedium },
 });
