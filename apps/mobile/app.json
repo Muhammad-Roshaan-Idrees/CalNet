@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "name": "mobile",
+    "slug": "mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/app-icon/icon.png",
+    "scheme": "mobile",
+    "userInterfaceStyle": "automatic",
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#F4FBF6",
+        "foregroundImage": "./assets/images/app-icon/adaptive-icon-foreground.png",
+        "backgroundImage": "./assets/images/app-icon/adaptive-icon-background.png",
+        "monochromeImage": "./assets/images/app-icon/adaptive-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "server",
+      "favicon": "./assets/images/app-icon/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F4FBF6",
+          "image": "./assets/images/brand/splash-blank.png",
+          "imageWidth": 76,
+          "dark": {
+            "backgroundColor": "#0E1512",
+            "image": "./assets/images/brand/splash-blank.png"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
