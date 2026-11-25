@@ -75,7 +75,7 @@ export function ProfileTabScreen() {
 
       <Reveal order={4} style={styles.group}>
         <SectionLabel>Account</SectionLabel>
-        <AppCard>
+        <AppCard isList>
           <ListRow title="Personal details" subtitle="Name, photo, birthday, contact" leadingIcon="person" onPress={() => open('/account/details')} />
           <ListRow title="Body & goals" subtitle="Height, weight, activity, targets" leadingIcon="target" onPress={() => open('/account/body')} />
         </AppCard>
@@ -83,7 +83,7 @@ export function ProfileTabScreen() {
 
       <Reveal order={5} style={styles.group}>
         <SectionLabel>Settings</SectionLabel>
-        <AppCard>
+        <AppCard isList>
           <ListRow title="Preferences" subtitle="Units, appearance, notifications" leadingIcon="sparkles" onPress={() => open('/account/preferences')} />
           <ListRow title="Password & security" subtitle="Change password, sessions" leadingIcon="lock" onPress={() => open('/security')} />
         </AppCard>
@@ -91,7 +91,7 @@ export function ProfileTabScreen() {
 
       <Reveal order={6} style={styles.group}>
         {error ? <FormAlert message={error} /> : null}
-        <AppCard>
+        <AppCard isList>
           <ListRow
             title="Sign out"
             leadingIcon="logout"
