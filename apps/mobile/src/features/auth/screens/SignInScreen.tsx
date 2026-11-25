@@ -1,60 +1,37 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, View, type TextInputInstance } from 'react-native';
 
-import { AppButton, AppInput, AppText, AppTextButton, FormAlert, Screen } from '@/components/ui';
-import { getFieldErrors, hasErrors, type FieldErrors } from '@/lib/validation';
+import { AppButton, AppInput, AppText, AppTextButton, FormAlert, Reveal, Screen } from '@/components/ui';
+import { useZodForm } from '@/hooks/use-zod-form';
 import { SPACING } from '@/theme';
 
-import { signInSchema, type SignInValues } from '../auth-schema';
-import { AuthError } from '../auth-types';
+import { signInSchema } from '../auth-schema';
+import { toAuthError } from '../lib/auth-errors';
 import { AuthHeader } from '../components/AuthHeader';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { OrDivider } from '../components/OrDivider';
-import { DEMO_ACCOUNT } from '../data/mock-users';
 import { useSession } from '../providers/session-provider';
 
 export function SignInScreen() {
   const router = useRouter();
-  const { notice } = useLocalSearchParams<{ notice?: string }>();
-  const { signIn, signInWithGoogle } = useSession();
+  const { signIn } = useSession();
   const passwordRef = useRef<TextInputInstance>(null);
-
-  const [values, setValues] = useState<SignInValues>({ email: '', password: '' });
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors<SignInValues>>({});
-  const [hasTriedSubmit, setHasTriedSubmit] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [pendingAction, setPendingAction] = useState<'email' | 'google' | null>(null);
-
-  const updateField = (field: keyof SignInValues, value: string) => {
-    const nextValues = { ...values, [field]: value };
-    setValues(nextValues);
-    setFormError(null);
-    if (hasTriedSubmit) setFieldErrors(getFieldErrors(signInSchema, nextValues));
-  };
+  const form = useZodForm(signInSchema, { email: '', password: '' });
+  const [formMessage, setFormMessage] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
+  const [isSubmitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
-    setHasTriedSubmit(true);
-    const errors = getFieldErrors(signInSchema, values);
-    setFieldErrors(errors);
-    if (hasErrors(errors)) return;
-
-    setPendingAction('email');
+    const values = form.validate();
+    if (!values) return;
+    setFormMessage(null);
+    setSubmitting(true);
     try {
+      // On success the session changes and the router moves on by itself.
       await signIn(values);
     } catch (error) {
-      setFormError(error instanceof AuthError ? error.message : 'Something went wrong. Try again.');
-      setPendingAction(null);
-    }
-  };
-
-  const handleGoogle = async () => {
-    setPendingAction('google');
-    try {
-      await signInWithGoogle();
-    } catch {
-      setFormError('Google sign-in didn’t finish. Try again.');
-      setPendingAction(null);
+      setFormMessage({ tone: 'error', text: toAuthError(error).message });
+      setSubmitting(false);
     }
   };
 
@@ -63,47 +40,50 @@ export function SignInScreen() {
       hasNativeHeader
       footer={
         <>
-          <AppButton label="Sign in" onPress={handleSubmit} isLoading={pendingAction === 'email'} isDisabled={pendingAction === 'google'} />
+          <AppButton label="Sign in" onPress={handleSubmit} isLoading={isSubmitting} />
           <View style={styles.switchRow}>
             <AppText variant="footnote" tone="secondary">
               New to CalNet?
             </AppText>
-            <AppTextButton label="Create an account" onPress={() => router.replace('/sign-up')} />
+            <AppTextButton label="Create account" onPress={() => router.replace('/sign-up')} />
           </View>
         </>
       }
     >
-      <AuthHeader title="Welcome back" subtitle="Sign in to pick up where you left off." />
+      <AuthHeader title="Welcome back" subtitle="Sign in to continue." />
 
-      <GoogleSignInButton onPress={handleGoogle} isLoading={pendingAction === 'google'} isDisabled={pendingAction === 'email'} />
-      <OrDivider />
+      <Reveal order={2} style={styles.group}>
+        <GoogleSignInButton
+          onPress={() => setFormMessage({ tone: 'info', text: 'Google sign-in is coming soon.' })}
+          isDisabled={isSubmitting}
+        />
+        <OrDivider />
+      </Reveal>
 
-      <View style={styles.fields}>
-        {formError ? (
-          <FormAlert message={formError} />
-        ) : notice === 'password-reset' ? (
-          <FormAlert tone="success" message="Password updated. Sign in with your new password." />
-        ) : null}
+      <Reveal order={3} style={styles.group}>
+        {formMessage ? <FormAlert tone={formMessage.tone} message={formMessage.text} /> : null}
         <AppInput
           label="Email"
-          value={values.email}
-          onChangeText={(text) => updateField('email', text)}
-          errorMessage={fieldErrors.email}
+          value={form.values.email}
+          onChangeText={(text) => form.setField('email', text)}
+          errorMessage={form.errors.email}
           placeholder="name@example.com"
           keyboardType="email-address"
           autoCapitalize="none"
+          autoCorrect={false}
           autoComplete="email"
           textContentType="emailAddress"
           returnKeyType="next"
+          submitBehavior="submit"
           onSubmitEditing={() => passwordRef.current?.focus()}
         />
-        <View style={styles.passwordGroup}>
+        <View>
           <AppInput
             ref={passwordRef}
             label="Password"
-            value={values.password}
-            onChangeText={(text) => updateField('password', text)}
-            errorMessage={fieldErrors.password}
+            value={form.values.password}
+            onChangeText={(text) => form.setField('password', text)}
+            errorMessage={form.errors.password}
             isPassword
             autoComplete="current-password"
             textContentType="password"
@@ -114,25 +94,13 @@ export function SignInScreen() {
             <AppTextButton label="Forgot password?" onPress={() => router.push('/forgot-password')} />
           </View>
         </View>
-      </View>
-
-      {__DEV__ ? (
-        <View style={styles.demoBox}>
-          <FormAlert tone="info" message={`Demo build: sign in with ${DEMO_ACCOUNT.email}.`} />
-          <AppTextButton
-            label="Fill demo account"
-            onPress={() => setValues({ email: DEMO_ACCOUNT.email, password: DEMO_ACCOUNT.password })}
-          />
-        </View>
-      ) : null}
+      </Reveal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  fields: { gap: SPACING.lg },
-  passwordGroup: { gap: 0 },
-  forgotRow: { alignItems: 'flex-end', marginBottom: -SPACING.sm },
+  group: { gap: SPACING.lg },
+  forgotRow: { alignItems: 'flex-end', marginBottom: -SPACING.md },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: SPACING.xs },
-  demoBox: { gap: SPACING.xs },
 });

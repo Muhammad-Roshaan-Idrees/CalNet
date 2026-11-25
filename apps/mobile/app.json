@@ -15,7 +15,7 @@
         "monochromeImage": "./assets/images/app-icon/adaptive-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.calnet"
+      "package": "com.calnet.app"
     },
     "web": {
       "output": "single",
@@ -40,6 +40,9 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "ios": {
+      "bundleIdentifier": "com.calnet.app"
     }
   }
 }

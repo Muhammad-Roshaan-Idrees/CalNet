@@ -1,5 +1,4 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -22,7 +21,7 @@ import { OnboardingPage, PHOTO_HEADER_HEIGHT, PHOTO_INSET } from '../components/
 import { OnboardingProgressBar } from '../components/OnboardingProgressBar';
 import { ONBOARDING_SLIDES } from '../data/onboarding-slides';
 import { useSwipePager } from '../lib/use-swipe-pager';
-import { useOnboarding } from '../providers/onboarding-provider';
+import { useOnboarding, type PostOnboardingRoute } from '../providers/onboarding-provider';
 
 const LAST_INDEX = ONBOARDING_SLIDES.length - 1;
 /** Height kept below the photo for the eyebrow, headline and body. */
@@ -38,7 +37,6 @@ const ENTRANCE_DURATION = 1100;
  * the page. Shown once per device.
  */
 export function OnboardingScreen() {
-  const router = useRouter();
   const { colors } = useAppTheme();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -61,10 +59,9 @@ export function OnboardingScreen() {
     entrance.set(withTiming(1, { duration: ENTRANCE_DURATION, easing: Easing.bezier(...EASING.enter) }));
   }, [entrance, isReducedMotion]);
 
-  const finishOnboarding = async (destination: '/sign-up' | '/sign-in') => {
-    await completeOnboarding();
-    router.replace(destination);
-  };
+  // The route guards take over from here: signed-out users land on `destination`,
+  // signed-in users go straight back into the app.
+  const finishOnboarding = (destination: PostOnboardingRoute) => completeOnboarding(destination);
 
   const handleContinue = () => {
     if (isLastSlide) {
@@ -164,7 +161,8 @@ const BADGE_SIZE = 30;
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   pager: { flex: 1, overflow: 'hidden' },
-  track: { flex: 1, flexDirection: 'row' },
+  // userSelect: no text highlighting while dragging with a mouse on web.
+  track: { flex: 1, flexDirection: 'row', userSelect: 'none' },
   chrome: {
     position: 'absolute',
     height: PHOTO_HEADER_HEIGHT,

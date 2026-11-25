@@ -72,7 +72,12 @@ export function OnboardingPage({
   return (
     <View style={{ width }}>
       <View style={[styles.photoCard, { width: cardWidth, height: photoHeight, backgroundColor: colors.surfaceMuted }]}>
-        <Animated.View style={[styles.photoLayer, { left: -bleed, right: -bleed }, photoStyle]}>
+        <Animated.View
+          // Decorative and non-interactive: on web this also stops the browser's native image drag
+          // from stealing the swipe.
+          pointerEvents="none"
+          style={[styles.photoLayer, { left: -bleed, right: -bleed }, photoStyle]}
+        >
           <Image
             source={slide.photo}
             style={StyleSheet.absoluteFill}
