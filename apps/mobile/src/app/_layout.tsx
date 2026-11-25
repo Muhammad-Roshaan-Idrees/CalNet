@@ -4,8 +4,8 @@ import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 
-import { SessionProvider, useSession } from '@/features/auth/session-context';
-import { OnboardingProvider, useOnboarding } from '@/features/onboarding/onboarding-context';
+import { SessionProvider, useSession } from '@/features/auth/providers/session-provider';
+import { OnboardingProvider, useOnboarding } from '@/features/onboarding/providers/onboarding-provider';
 import { AnimatedSplash } from '@/features/splash/components/AnimatedSplash';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { FONT_ASSETS } from '@/theme';

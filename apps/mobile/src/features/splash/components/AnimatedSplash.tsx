@@ -24,7 +24,7 @@ import {
   SPLASH_REDUCED_MOTION_DURATION,
   SPLASH_RISE_DISTANCE,
   SPLASH_TIMELINE,
-} from '../splash-timeline';
+} from '../lib/splash-timeline';
 import { DARK_SPLASH_PALETTE, LIGHT_SPLASH_PALETTE } from '../splash-tokens';
 import { SplashBackdrop } from './SplashBackdrop';
 import { SplashLogo } from './SplashLogo';

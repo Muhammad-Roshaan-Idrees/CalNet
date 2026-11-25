@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { getAgeInYears } from '@/features/nutrition/nutrition-targets';
+import { getAgeInYears } from '@/features/nutrition/lib/nutrition-targets';
 
 const MINIMUM_AGE = 13;
 const MAXIMUM_AGE = 100;

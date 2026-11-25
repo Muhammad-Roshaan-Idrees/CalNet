@@ -7,8 +7,8 @@ import { useAppTheme } from '@/hooks/use-app-theme';
 import { getFieldErrors } from '@/lib/validation';
 import { RADIUS, SPACING } from '@/theme';
 
-import { requestPasswordReset } from '../auth-api';
-import { forgotPasswordSchema } from '../auth-schemas';
+import { requestPasswordReset } from '../api/auth-api';
+import { forgotPasswordSchema } from '../auth-schema';
 import { AuthHeader } from '../components/AuthHeader';
 
 export function ForgotPasswordScreen() {

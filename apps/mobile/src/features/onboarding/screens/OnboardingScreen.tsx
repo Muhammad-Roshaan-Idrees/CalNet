@@ -23,8 +23,8 @@ import { WorkoutSetChip } from '../components/chips/WorkoutSetChip';
 import { OnboardingButton } from '../components/OnboardingButton';
 import { OnboardingProgress } from '../components/OnboardingProgress';
 import { OnboardingSlideView } from '../components/OnboardingSlideView';
-import { useOnboarding } from '../onboarding-context';
-import { ONBOARDING_SLIDES, type OnboardingSlide, type OnboardingSlideId } from '../onboarding-slides';
+import { useOnboarding } from '../providers/onboarding-provider';
+import { ONBOARDING_SLIDES, type OnboardingSlide, type OnboardingSlideId } from '../data/onboarding-slides';
 import { DARK_ONBOARDING_PALETTE, LIGHT_ONBOARDING_PALETTE, type OnboardingPalette } from '../onboarding-tokens';
 
 const LAST_SLIDE_INDEX = ONBOARDING_SLIDES.length - 1;

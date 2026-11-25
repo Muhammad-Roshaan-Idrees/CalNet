@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "CalNet",
+    "slug": "calnet",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/app-icon/icon.png",
-    "scheme": "mobile",
+    "scheme": "calnet",
     "userInterfaceStyle": "automatic",
     "android": {
       "adaptiveIcon": {

@@ -6,13 +6,13 @@ import { AppButton, AppInput, AppText, AppTextButton, FormAlert, Screen } from '
 import { getFieldErrors, hasErrors, type FieldErrors } from '@/lib/validation';
 import { SPACING } from '@/theme';
 
-import { signInSchema, type SignInValues } from '../auth-schemas';
+import { signInSchema, type SignInValues } from '../auth-schema';
 import { AuthError } from '../auth-types';
 import { AuthHeader } from '../components/AuthHeader';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { OrDivider } from '../components/OrDivider';
-import { DEMO_ACCOUNT } from '../mock-users';
-import { useSession } from '../session-context';
+import { DEMO_ACCOUNT } from '../data/mock-users';
+import { useSession } from '../providers/session-provider';
 
 export function SignInScreen() {
   const router = useRouter();

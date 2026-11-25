@@ -1,8 +1,8 @@
 import { Stack } from 'expo-router';
 
-import { useSession } from '@/features/auth/session-context';
-import { DEMO_ACCOUNT } from '@/features/auth/mock-users';
-import { NutritionStoreProvider } from '@/features/nutrition/nutrition-store';
+import { useSession } from '@/features/auth/providers/session-provider';
+import { DEMO_ACCOUNT } from '@/features/auth/data/mock-users';
+import { NutritionStoreProvider } from '@/features/nutrition/providers/nutrition-provider';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
 export const unstable_settings = { anchor: '(tabs)' };
