@@ -6,13 +6,13 @@ import { AppButton, AppCheckbox, AppInput, AppText, AppTextButton, FormAlert, Sc
 import { getFieldErrors, hasErrors, type FieldErrors } from '@/lib/validation';
 import { SPACING } from '@/theme';
 
-import { PASSWORD_MIN_LENGTH, signUpSchema } from '../auth-schemas';
+import { PASSWORD_MIN_LENGTH, signUpSchema } from '../auth-schema';
 import { AuthError } from '../auth-types';
 import { AuthHeader } from '../components/AuthHeader';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { OrDivider } from '../components/OrDivider';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
-import { useSession } from '../session-context';
+import { useSession } from '../providers/session-provider';
 
 type SignUpFormValues = {
   fullName: string;
