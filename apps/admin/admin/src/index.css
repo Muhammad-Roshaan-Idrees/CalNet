@@ -1,0 +1,198 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/manrope";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * CalNet "Forest & Sage" palette, shared with apps/mobile/src/theme/colors.ts.
+ * Mint (#77D9AD) is ~1.7:1 on white, so light mode uses forest for rings and
+ * charts; mint only appears in dark mode.
+ */
+:root {
+  --background: #f7f7f0;
+  --foreground: #202b27;
+  --card: #ffffff;
+  --card-foreground: #202b27;
+  --popover: #ffffff;
+  --popover-foreground: #202b27;
+  --primary: #174c3c;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2ea;
+  --secondary-foreground: #174c3c;
+  --muted: #eef2ea;
+  --muted-foreground: #5f6d66;
+  --accent: #e1f5e9;
+  --accent-foreground: #174c3c;
+  --destructive: #c2410c;
+  --destructive-foreground: #ffffff;
+  --success: #1f7a55;
+  --warning: #a8640f;
+  --border: #e5e9e1;
+  --input: #d9dfd4;
+  --ring: #174c3c;
+  --chart-1: #174c3c;
+  --chart-2: #4f9a78;
+  --chart-3: #e08a4f;
+  --chart-4: #5d8fc4;
+  --chart-5: #c9a43f;
+  --sidebar: #eff1e8;
+  --sidebar-foreground: #202b27;
+  --sidebar-primary: #174c3c;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e1e8dc;
+  --sidebar-accent-foreground: #174c3c;
+  --sidebar-border: #e0e5da;
+  --sidebar-ring: #174c3c;
+  --font-sans: "DM Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-heading: "Manrope Variable", "DM Sans Variable", ui-sans-serif, sans-serif;
+  --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --radius: 0.625rem;
+  --shadow-2xs: 0 1px 2px 0 rgb(23 76 60 / 0.04);
+  --shadow-xs: 0 1px 2px 0 rgb(23 76 60 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(23 76 60 / 0.06), 0 1px 2px -1px rgb(23 76 60 / 0.06);
+  --shadow: 0 1px 3px 0 rgb(23 76 60 / 0.07), 0 1px 2px -1px rgb(23 76 60 / 0.07);
+  --shadow-md: 0 4px 8px -2px rgb(23 76 60 / 0.08), 0 2px 4px -2px rgb(23 76 60 / 0.06);
+  --shadow-lg: 0 10px 18px -4px rgb(23 76 60 / 0.10), 0 4px 6px -4px rgb(23 76 60 / 0.06);
+  --shadow-xl: 0 20px 28px -6px rgb(23 76 60 / 0.12), 0 8px 10px -6px rgb(23 76 60 / 0.06);
+  --shadow-2xl: 0 28px 48px -12px rgb(23 76 60 / 0.22);
+  --tracking-normal: 0em;
+  --spacing: 0.25rem;
+}
+
+.dark {
+  --background: #101a16;
+  --foreground: #f2f5ef;
+  --card: #19251f;
+  --card-foreground: #f2f5ef;
+  --popover: #19251f;
+  --popover-foreground: #f2f5ef;
+  --primary: #a8bfa9;
+  --primary-foreground: #14251c;
+  --secondary: #223129;
+  --secondary-foreground: #f2f5ef;
+  --muted: #223129;
+  --muted-foreground: #a0ada4;
+  --accent: #244536;
+  --accent-foreground: #f2f5ef;
+  --destructive: #f2a66d;
+  --destructive-foreground: #14251c;
+  --success: #77d9ad;
+  --warning: #e8c66a;
+  --border: #304037;
+  --input: #3a4b41;
+  --ring: #77d9ad;
+  --chart-1: #77d9ad;
+  --chart-2: #a8bfa9;
+  --chart-3: #f2a66d;
+  --chart-4: #80a9d6;
+  --chart-5: #e8c66a;
+  --sidebar: #0c1511;
+  --sidebar-foreground: #f2f5ef;
+  --sidebar-primary: #a8bfa9;
+  --sidebar-primary-foreground: #14251c;
+  --sidebar-accent: #1c2a23;
+  --sidebar-accent-foreground: #f2f5ef;
+  --sidebar-border: #24332b;
+  --sidebar-ring: #77d9ad;
+  --shadow-2xs: 0 1px 2px 0 rgb(0 0 0 / 0.2);
+  --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0.25);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.3);
+  --shadow: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 1px 2px -1px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 4px 8px -2px rgb(0 0 0 / 0.35), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0 10px 18px -4px rgb(0 0 0 / 0.4), 0 4px 6px -4px rgb(0 0 0 / 0.3);
+  --shadow-xl: 0 20px 28px -6px rgb(0 0 0 / 0.45), 0 8px 10px -6px rgb(0 0 0 / 0.3);
+  --shadow-2xl: 0 28px 48px -12px rgb(0 0 0 / 0.55);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-heading);
+  --font-mono: var(--font-mono);
+  --font-serif: var(--font-serif);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --shadow-2xs: var(--shadow-2xs);
+  --shadow-xs: var(--shadow-xs);
+  --shadow-sm: var(--shadow-sm);
+  --shadow: var(--shadow);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --shadow-xl: var(--shadow-xl);
+  --shadow-2xl: var(--shadow-2xl);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+    font-feature-settings: "ss01";
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-heading tracking-tight text-balance;
+  }
+  ::selection {
+    background-color: color-mix(in oklab, var(--primary) 22%, transparent);
+    color: var(--foreground);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--input) transparent;
+  }
+  input,
+  textarea {
+    caret-color: var(--primary);
+  }
+}
