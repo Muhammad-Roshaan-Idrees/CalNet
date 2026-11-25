@@ -19,9 +19,9 @@ export function slideDistance(progress: number, index: number): number {
  */
 export const PARALLAX = {
   photo: 0.26,
-  eyebrow: 0.08,
-  headline: 0.18,
-  body: 0.3,
+  eyebrow: 0.06,
+  headline: 0.12,
+  body: 0.18,
   card: -0.16,
   pin: -0.34,
 } as const;

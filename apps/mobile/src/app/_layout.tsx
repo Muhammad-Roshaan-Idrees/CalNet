@@ -2,6 +2,8 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvide
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SessionProvider, useSession } from '@/features/auth/providers/session-provider';
 import { OnboardingProvider, useOnboarding } from '@/features/onboarding/providers/onboarding-provider';
@@ -14,13 +16,15 @@ void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   return (
-    <ThemeProvider>
-      <SessionProvider>
-        <OnboardingProvider>
-          <RootNavigator />
-        </OnboardingProvider>
-      </SessionProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <ThemeProvider>
+        <SessionProvider>
+          <OnboardingProvider>
+            <RootNavigator />
+          </OnboardingProvider>
+        </SessionProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -71,8 +75,12 @@ function RootNavigator() {
         </Stack.Protected>
       </Stack>
       {isSplashVisible ? (
-        <AnimatedSplash isAppReady={isAppReady} isFontReady={areFontsReady} onFinish={hideSplash} />
+        <AnimatedSplash isAppReady={isAppReady} onFinish={hideSplash} />
       ) : null}
     </NavigationThemeProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});

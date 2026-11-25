@@ -1,4 +1,4 @@
-import type { ImageContentPositionObject, ImageSource } from 'expo-image';
+import type { ImageContentPositionObject } from 'expo-image';
 
 export type OnboardingSlideId = 'nutrition' | 'fitness' | 'experts';
 
@@ -11,7 +11,8 @@ export type OnboardingSlide = {
   eyebrow: string;
   headline: readonly HeadlineSegment[];
   body: string;
-  photo: ImageSource;
+  /** Metro asset id from `require`. */
+  photo: number;
   photoDescription: string;
   /** Keeps faces in frame when the photo is cropped on short screens. */
   photoPosition: ImageContentPositionObject;

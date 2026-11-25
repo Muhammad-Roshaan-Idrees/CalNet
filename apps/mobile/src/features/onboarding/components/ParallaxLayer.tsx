@@ -45,7 +45,7 @@ export function ParallaxLayer({
     const distance = slideDistance(progress.get(), index);
     const arrival = interpolate(entrance.get(), [entranceStart, entranceStart + ENTRANCE_SPAN], [0, 1], 'clamp');
     return {
-      opacity: interpolate(Math.abs(distance), [0, 0.7], [1, 0], 'clamp') * arrival,
+      opacity: interpolate(Math.abs(distance), [0, 0.45], [1, 0], 'clamp') * arrival,
       transform: [
         { translateX: distance * width * factor * motionScale },
         { translateY: (Math.abs(distance) * OFFCENTRE_DRIFT + (1 - arrival) * ENTRANCE_RISE) * motionScale },

@@ -11,68 +11,47 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
 
-import { MARK_ASPECT_RATIO, MARK_SOURCE } from '@/components/brand/logo-asset';
-import { BRAND_COLORS, EASING } from '@/theme';
+import { getLogoLayout, LOGO_SOURCES } from '@/components/brand/logo-asset';
+import { BRAND_COLORS } from '@/theme';
 
-import { PULSE_RING_COUNT, SPLASH_TIMELINE } from '../lib/splash-timeline';
+import { SPLASH_TIMELINE, WAVE_COUNT } from '../lib/splash-timeline';
 
 type PulseMarkProps = {
-  /** Visible width of the mark. */
-  size: number;
-  /** 0 → 1 entrance of the mark itself. */
+  /** Visible width of the logo artwork. */
+  logoWidth: number;
+  /** 0 → 1 entrance of the logo. */
   progress: SharedValue<number>;
   isReducedMotion: boolean;
 };
 
-/** How far a ring grows before it fades out, relative to the mark's halo. */
-const RING_MAX_SCALE = 2.7;
+/** Wave size when it is born (behind the logo) and when it fades out, relative to the logo width. */
+const WAVE_START_SCALE = 0.55;
+const WAVE_END_SCALE = 2.1;
+/** Waves slow down as they travel, like a ripple on water (higher = slows sooner). */
+const WAVE_DECELERATION = 2.4;
 
-/**
- * The logo mark with a soft halo and rings that breathe outward from it, like a heartbeat,
- * for as long as the app is still loading.
- */
-export function PulseMark({ size, progress, isReducedMotion }: PulseMarkProps) {
-  const haloSize = size * 1.35;
-  const markStyle = useAnimatedStyle(() => {
+/** The official CalNet logo, with soft waves rippling outward from behind it. */
+export function PulseMark({ logoWidth, progress, isReducedMotion }: PulseMarkProps) {
+  const { assetWidth, assetHeight, assetPadding } = getLogoLayout(logoWidth);
+
+  const logoStyle = useAnimatedStyle(() => {
     const value = progress.get();
     return {
-      opacity: interpolate(value, [0, 0.35], [0, 1], 'clamp'),
-      transform: [
-        { scale: interpolate(value, [0, 1], [0.72, 1]) },
-        { rotate: `${interpolate(value, [0, 1], [-14, 0])}deg` },
-      ],
+      opacity: interpolate(value, [0, 0.5], [0, 1], 'clamp'),
+      transform: [{ scale: interpolate(value, [0, 1], [0.92, 1]) }],
     };
   });
-  const haloStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.get(), [0.2, 1], [0, 1], 'clamp'),
-    transform: [{ scale: interpolate(progress.get(), [0, 1], [0.6, 1]) }],
-  }));
 
   return (
-    <View style={{ width: haloSize, height: haloSize, alignItems: 'center', justifyContent: 'center' }}>
+    <View style={styles.stage}>
       {isReducedMotion
         ? null
-        : Array.from({ length: PULSE_RING_COUNT }, (_, index) => (
-            <PulseRing key={index} index={index} diameter={haloSize} />
-          ))}
-      <Animated.View style={[StyleSheet.absoluteFill, haloStyle]}>
-        <Svg width={haloSize} height={haloSize}>
-          <Defs>
-            <RadialGradient id="halo" cx="50%" cy="50%" r="50%">
-              <Stop offset="0" stopColor={BRAND_COLORS.green} stopOpacity={0.16} />
-              <Stop offset="0.6" stopColor={BRAND_COLORS.lime} stopOpacity={0.06} />
-              <Stop offset="1" stopColor={BRAND_COLORS.lime} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Circle cx={haloSize / 2} cy={haloSize / 2} r={haloSize / 2} fill="url(#halo)" />
-        </Svg>
-      </Animated.View>
-      <Animated.View style={markStyle}>
+        : Array.from({ length: WAVE_COUNT }, (_, index) => <Wave key={index} index={index} diameter={logoWidth} />)}
+      <Animated.View style={[{ width: assetWidth, height: assetHeight, margin: -assetPadding }, logoStyle]}>
         <Image
-          source={MARK_SOURCE}
-          style={{ width: size, height: size / MARK_ASPECT_RATIO }}
+          source={LOGO_SOURCES.light}
+          style={{ width: assetWidth, height: assetHeight }}
           contentFit="contain"
           accessibilityLabel="CalNet"
           accessibilityRole="image"
@@ -82,24 +61,27 @@ export function PulseMark({ size, progress, isReducedMotion }: PulseMarkProps) {
   );
 }
 
-function PulseRing({ index, diameter }: { index: number; diameter: number }) {
-  const cycle = useSharedValue(0);
-  const { delay, duration } = SPLASH_TIMELINE.pulses;
+function Wave({ index, diameter }: { index: number; diameter: number }) {
+  const life = useSharedValue(0);
+  const { delay, duration } = SPLASH_TIMELINE.wave;
 
   useEffect(() => {
-    cycle.set(
+    life.set(
       withDelay(
-        delay + (duration / PULSE_RING_COUNT) * index,
-        withRepeat(withTiming(1, { duration, easing: Easing.bezier(...EASING.emphasized) }), -1, false),
+        delay + (duration / WAVE_COUNT) * index,
+        withRepeat(withTiming(1, { duration, easing: Easing.linear }), -1, false),
       ),
     );
-  }, [cycle, delay, duration, index]);
+  }, [life, delay, duration, index]);
 
-  const ringStyle = useAnimatedStyle(() => {
-    const value = cycle.get();
+  const waveStyle = useAnimatedStyle(() => {
+    const value = life.get();
+    // Ease-out applied here (not in the timing) keeps every wave on one steady clock.
+    const travel = 1 - Math.pow(1 - value, WAVE_DECELERATION);
     return {
-      opacity: interpolate(value, [0, 0.12, 1], [0, 0.55, 0]),
-      transform: [{ scale: interpolate(value, [0, 1], [0.7, RING_MAX_SCALE]) }],
+      // Fades in gently behind the logo, peaks early, then dissolves as it travels out.
+      opacity: interpolate(value, [0, 0.18, 0.55, 1], [0, 0.42, 0.18, 0]),
+      transform: [{ scale: interpolate(travel, [0, 1], [WAVE_START_SCALE, WAVE_END_SCALE]) }],
     };
   });
 
@@ -107,14 +89,20 @@ function PulseRing({ index, diameter }: { index: number; diameter: number }) {
     <Animated.View
       pointerEvents="none"
       style={[
-        styles.ring,
-        { width: diameter, height: diameter, borderRadius: diameter / 2, borderColor: BRAND_COLORS.green },
-        ringStyle,
+        styles.wave,
+        { width: diameter, height: diameter, borderRadius: diameter / 2 },
+        waveStyle,
       ]}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  ring: { position: 'absolute', borderWidth: 1.25 },
+  stage: { alignItems: 'center', justifyContent: 'center' },
+  wave: {
+    position: 'absolute',
+    borderWidth: 1.5,
+    borderColor: BRAND_COLORS.green,
+    backgroundColor: 'rgba(31, 163, 92, 0.035)',
+  },
 });

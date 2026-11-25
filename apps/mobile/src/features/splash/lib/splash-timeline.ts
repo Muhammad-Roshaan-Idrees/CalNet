@@ -5,35 +5,26 @@ type TimelineStep = {
 };
 
 /**
- * The splash intro, step by step:
- * the mark lands with a quarter-turn settle, pulse rings start breathing out from it,
- * the wordmark rises letter by letter, then the tagline fades up.
+ * The splash: the logo settles in, then soft waves breathe outward from behind it for as
+ * long as the app is still loading.
  */
 export const SPLASH_TIMELINE = {
-  canvas: { delay: 0, duration: 900 },
-  mark: { delay: 120, duration: 820 },
-  pulses: { delay: 560, duration: 2400 },
-  wordmark: { delay: 640, duration: 560 },
-  tagline: { delay: 1180, duration: 420 },
+  logo: { delay: 80, duration: 900 },
+  /** One wave's full life, from appearing behind the logo to fading out at the edge. */
+  wave: { delay: 260, duration: 3400 },
 } as const satisfies Record<string, TimelineStep>;
 
-/** Delay between each wordmark letter. */
-export const WORDMARK_LETTER_STAGGER = 45;
+/** Waves alive at once; they are spaced evenly across one wave's life for a steady rhythm. */
+export const WAVE_COUNT = 4;
 
-/** Rings emitted per pulse cycle; they are spread evenly across `pulses.duration`. */
-export const PULSE_RING_COUNT = 3;
+/** Earliest moment the splash may leave, so at least one wave has travelled out. */
+export const SPLASH_MIN_DURATION = 1800;
 
-/** Earliest moment the splash may leave, so the intro always reads as finished. */
-export const SPLASH_MIN_DURATION = 1900;
-
-/** If start-up is still running after this, a quiet "preparing" hint appears. */
-export const SPLASH_SLOW_HINT_DELAY = 2600;
-
-/** With Reduce Motion on, everything appears at once; keep the brand up this long. */
+/** With Reduce Motion on there are no waves; keep the logo up this long. */
 export const SPLASH_REDUCED_MOTION_DURATION = 900;
 
-/** Exit: the content lifts away first, then the canvas fades to reveal the app. */
+/** Exit: the logo lifts away first, then the canvas fades to reveal the app. */
 export const SPLASH_EXIT = {
-  content: { delay: 0, duration: 320 },
-  canvas: { delay: 140, duration: 380 },
+  content: { delay: 0, duration: 340 },
+  canvas: { delay: 160, duration: 400 },
 } as const satisfies Record<string, TimelineStep>;

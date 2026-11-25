@@ -14,10 +14,11 @@
         "backgroundImage": "./assets/images/app-icon/adaptive-icon-background.png",
         "monochromeImage": "./assets/images/app-icon/adaptive-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.calnet"
     },
     "web": {
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/app-icon/favicon.png"
     },
     "plugins": [

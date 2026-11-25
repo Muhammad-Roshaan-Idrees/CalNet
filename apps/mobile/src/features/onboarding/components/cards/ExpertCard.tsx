@@ -39,7 +39,7 @@ export function ExpertCard({ isActive }: { isActive: boolean }) {
 
       <View style={[styles.slot, { backgroundColor: colors.surfaceMuted }]}>
         <AppIcon name="video" size={15} color={colors.textSecondary} />
-        <Text style={[cardStyles.label, styles.slotText, { color: colors.textPrimary }]}>Tomorrow · 10:30 AM</Text>
+        <Text style={[cardStyles.label, styles.slotText, { color: colors.textPrimary }]} numberOfLines={1}>Tomorrow, 10:30</Text>
         <Animated.View style={[styles.booked, { backgroundColor: colors.accentSoft }, badgeStyle]}>
           <AppIcon name="check" size={10} color={colors.accent} />
           <Text style={[cardStyles.small, { color: colors.accent }]}>Booked</Text>
