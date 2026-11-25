@@ -11,17 +11,20 @@ import {
   AppTextButton,
   FormAlert,
   ProgressBar,
+  Reveal,
   Screen,
 } from '@/components/ui';
 import { toAuthError } from '@/features/auth/lib/auth-errors';
 import { useSession } from '@/features/auth/providers/session-provider';
-import { TargetsEditor } from '@/features/nutrition/components/TargetsEditor';
-import { calculateBmr, calculateMaintenanceCalories, calculateSuggestedTargets } from '@/features/nutrition/lib/nutrition-targets';
-import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
+import { PlanSummary } from '@/features/nutrition/components/PlanSummary';
+import { calculatePlan } from '@/features/nutrition/lib/nutrition-targets';
 import { getFieldErrors, hasErrors } from '@/lib/validation';
+import { RemoteError } from '@/lib/supabase/remote-error';
 import { SPACING } from '@/theme';
 
-import { aboutYouSchema, bodySchema, toIsoDate } from '../profile-schema';
+import { DateOfBirthPicker } from '../components/DateOfBirthPicker';
+import { defaultBirthDate, isAllowedAge, toIsoDate, type DateParts } from '../lib/date-of-birth';
+import { bodySchema, parseDecimal } from '../profile-schema';
 import {
   ACTIVITY_LEVEL_OPTIONS,
   GOAL_OPTIONS,
@@ -32,101 +35,75 @@ import {
   type WeightGoal,
 } from '../profile-types';
 
-const STEPS = ['about', 'body', 'lifestyle', 'targets'] as const;
+const STEPS = ['about', 'body', 'lifestyle', 'plan'] as const;
 type SetupStep = (typeof STEPS)[number];
 
 const STEP_COPY: Record<SetupStep, { title: string; subtitle: string }> = {
-  about: { title: 'A bit about you', subtitle: 'Age and sex change how much energy your body uses at rest.' },
-  body: { title: 'Height and weight', subtitle: 'Used to work out your daily calories. Only you can see them.' },
-  lifestyle: { title: 'Your week and your goal', subtitle: 'Pick what fits a normal week, not your best one.' },
-  targets: { title: 'Your daily targets', subtitle: 'Worked out from your details. Adjust them now or any time later.' },
-};
-
-type SetupFormValues = {
-  sex: BiologicalSex | undefined;
-  birthDay: string;
-  birthMonth: string;
-  birthYear: string;
-  heightCm: string;
-  weightKg: string;
-  activityLevel: ActivityLevel;
-  goal: WeightGoal;
+  about: { title: 'About you', subtitle: 'Your age and sex change how much energy your body uses.' },
+  body: { title: 'Height and weight', subtitle: 'Used to work out your daily needs. Only you can see them.' },
+  lifestyle: { title: 'Your week and goal', subtitle: 'Pick what fits a normal week, not your best one.' },
+  plan: { title: 'Your daily plan', subtitle: 'Worked out from your details. No guessing needed.' },
 };
 
 /**
- * WBS 3.4.2 onboarding + 3.5.1 targets. One topic per step (Miller's law), a progress bar that
- * starts partly filled because the account step is already done (goal gradient), smart defaults.
+ * Profile setup after sign-up: one topic per step, then a recommended plan. A new user
+ * never has to choose calorie or macro numbers; they can fine-tune them later in Profile.
  */
 export function ProfileSetupScreen() {
   const { account, completeProfile, signOut } = useSession();
-  const monthRef = useRef<TextInputInstance>(null);
-  const yearRef = useRef<TextInputInstance>(null);
   const weightRef = useRef<TextInputInstance>(null);
 
   const [stepIndex, setStepIndex] = useState(0);
-  const [values, setValues] = useState<SetupFormValues>({
-    sex: undefined,
-    birthDay: '',
-    birthMonth: '',
-    birthYear: '',
-    heightCm: '',
-    weightKg: '',
-    activityLevel: 'light',
-    goal: 'maintain',
-  });
+  const [sex, setSex] = useState<BiologicalSex | undefined>(undefined);
+  const [birthDate, setBirthDate] = useState<DateParts>(() => defaultBirthDate());
+  const [body, setBody] = useState({ heightCm: '', weightKg: '' });
+  const [activityLevel, setActivityLevel] = useState<ActivityLevel>('light');
+  const [goal, setGoal] = useState<WeightGoal>('maintain');
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-  const [adjustedTargets, setAdjustedTargets] = useState<NutritionTargets | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
+  const [isSaving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const step = STEPS[stepIndex];
   const firstName = account?.fullName.split(' ')[0];
 
   const profile = useMemo<UserProfile | null>(() => {
-    const dateOfBirth = toIsoDate(values.birthYear, values.birthMonth, values.birthDay);
-    if (!values.sex || !dateOfBirth || !values.heightCm || !values.weightKg) return null;
+    if (!sex || !body.heightCm || !body.weightKg) return null;
     return {
-      sex: values.sex,
-      dateOfBirth,
-      heightCm: Number(values.heightCm.replace(',', '.')),
-      weightKg: Number(values.weightKg.replace(',', '.')),
-      activityLevel: values.activityLevel,
-      goal: values.goal,
+      sex,
+      dateOfBirth: toIsoDate(birthDate),
+      heightCm: parseDecimal(body.heightCm),
+      weightKg: parseDecimal(body.weightKg),
+      activityLevel,
+      goal,
     };
-  }, [values]);
+  }, [sex, birthDate, body, activityLevel, goal]);
 
-  const suggestedTargets = useMemo(() => (profile ? calculateSuggestedTargets(profile) : null), [profile]);
-  const targets = adjustedTargets ?? suggestedTargets;
-
-  const updateField = <Field extends keyof SetupFormValues>(field: Field, value: SetupFormValues[Field]) => {
-    setValues((current) => ({ ...current, [field]: value }));
-    setErrors((current) => ({ ...current, [field]: undefined }));
-    if (field === 'activityLevel' || field === 'goal' || field === 'weightKg') setAdjustedTargets(null);
-  };
+  const plan = useMemo(() => (profile ? calculatePlan(profile) : null), [profile]);
 
   const handleContinue = async () => {
     if (step === 'about') {
-      const stepErrors = getFieldErrors(aboutYouSchema, values);
+      const stepErrors = {
+        sex: sex ? undefined : 'Choose one. It changes how we calculate your energy needs.',
+        birthDate: isAllowedAge(birthDate) ? undefined : 'CalNet is for people aged 13 and over.',
+      };
       setErrors(stepErrors);
-      if (hasErrors(stepErrors)) return;
+      if (stepErrors.sex || stepErrors.birthDate) return;
     }
     if (step === 'body') {
-      const stepErrors = getFieldErrors(bodySchema, values);
+      const stepErrors = getFieldErrors(bodySchema, body);
       setErrors(stepErrors);
       if (hasErrors(stepErrors)) return;
     }
-    if (step === 'targets') {
-      if (!profile || !targets) return;
-      setIsSaving(true);
+    if (step === 'plan') {
+      if (!profile) return;
+      setSaving(true);
       setSaveError(null);
       try {
-        await completeProfile(profile, targets);
+        // Saved on the phone at once; it reaches the server now, or when back online.
+        await completeProfile(profile);
       } catch (error) {
-        const authError = toAuthError(error);
-        setSaveError(
-          authError.code === 'offline' ? 'You’re offline. Connect to save your details.' : 'We couldn’t save your details. Please try again.',
-        );
-        setIsSaving(false);
+        setSaveError(error instanceof RemoteError ? error.message : toAuthError(error).message);
+        setSaving(false);
       }
       return;
     }
@@ -139,18 +116,14 @@ export function ProfileSetupScreen() {
   return (
     <Screen
       footer={
-        <AppButton
-          label={step === 'targets' ? 'Start tracking' : 'Continue'}
-          onPress={handleContinue}
-          isLoading={isSaving}
-        />
+        <AppButton label={step === 'plan' ? 'Start my plan' : 'Continue'} onPress={handleContinue} isLoading={isSaving} />
       }
     >
       <View style={styles.topBar}>
         {stepIndex > 0 ? (
           <AppIconButton icon="back" accessibilityLabel="Previous step" onPress={() => setStepIndex((current) => current - 1)} />
         ) : (
-          <AppTextButton label="Sign out" tone="secondary" onPress={signOut} />
+          <AppTextButton label="Sign out" tone="secondary" onPress={() => void signOut()} />
         )}
         <AppText variant="footnote" tone="secondary" isNumeric>
           Step {stepIndex + 1} of {STEPS.length}
@@ -158,168 +131,122 @@ export function ProfileSetupScreen() {
       </View>
       <ProgressBar progress={progress} accessibilityLabel="Setup progress" />
 
-      <View style={styles.heading}>
-        {step === 'about' && firstName ? (
-          <AppText variant="footnoteStrong" tone="brand">
-            Welcome, {firstName}
+      {/* Keyed by step so each step plays its entrance. */}
+      <View key={step} style={styles.stepBody}>
+        <Reveal order={0} style={styles.heading}>
+          {step === 'about' && firstName ? (
+            <AppText variant="footnoteStrong" tone="brand">
+              Welcome, {firstName}
+            </AppText>
+          ) : null}
+          <AppText variant="largeTitle" accessibilityRole="header">
+            {STEP_COPY[step].title}
           </AppText>
-        ) : null}
-        <AppText variant="largeTitle" accessibilityRole="header">
-          {STEP_COPY[step].title}
-        </AppText>
-        <AppText variant="body" tone="secondary">
-          {STEP_COPY[step].subtitle}
-        </AppText>
-      </View>
+          <AppText variant="body" tone="secondary">
+            {STEP_COPY[step].subtitle}
+          </AppText>
+        </Reveal>
 
-      {step === 'about' ? (
-        <View style={styles.section}>
-          <View style={styles.field}>
-            <AppText variant="footnoteStrong" tone="secondary">
-              Sex
-            </AppText>
-            <AppSegmentedControl
-              options={SEX_OPTIONS}
-              selectedValue={values.sex}
-              onChange={(sex) => updateField('sex', sex)}
-              accessibilityLabel="Sex"
-            />
-            {errors.sex ? (
-              <AppText variant="footnote" tone="danger">
-                {errors.sex}
+        {step === 'about' ? (
+          <Reveal order={1} style={styles.section}>
+            <View style={styles.field}>
+              <AppText variant="footnoteStrong" tone="secondary">
+                Sex
               </AppText>
-            ) : null}
-          </View>
-          <View style={styles.field}>
-            <AppText variant="footnoteStrong" tone="secondary">
-              Date of birth
-            </AppText>
-            <View style={styles.dateRow}>
-              <View style={styles.dateDay}>
-                <AppInput
-                  label="Day"
-                  value={values.birthDay}
-                  onChangeText={(text) => {
-                    updateField('birthDay', text.replace(/\D/g, ''));
-                    if (text.length === 2) monthRef.current?.focus();
-                  }}
-                  placeholder="DD"
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  autoComplete="birthdate-day"
-                />
-              </View>
-              <View style={styles.dateDay}>
-                <AppInput
-                  ref={monthRef}
-                  label="Month"
-                  value={values.birthMonth}
-                  onChangeText={(text) => {
-                    updateField('birthMonth', text.replace(/\D/g, ''));
-                    if (text.length === 2) yearRef.current?.focus();
-                  }}
-                  placeholder="MM"
-                  keyboardType="number-pad"
-                  maxLength={2}
-                  autoComplete="birthdate-month"
-                />
-              </View>
-              <View style={styles.dateYear}>
-                <AppInput
-                  ref={yearRef}
-                  label="Year"
-                  value={values.birthYear}
-                  onChangeText={(text) => updateField('birthYear', text.replace(/\D/g, ''))}
-                  placeholder="YYYY"
-                  keyboardType="number-pad"
-                  maxLength={4}
-                  autoComplete="birthdate-year"
-                />
-              </View>
+              <AppSegmentedControl
+                options={SEX_OPTIONS}
+                selectedValue={sex}
+                onChange={(value) => {
+                  setSex(value);
+                  setErrors((current) => ({ ...current, sex: undefined }));
+                }}
+                accessibilityLabel="Sex"
+              />
+              {errors.sex ? (
+                <AppText variant="footnote" tone="danger">
+                  {errors.sex}
+                </AppText>
+              ) : null}
             </View>
-            {errors.birthDay || errors.birthMonth || errors.birthYear ? (
-              <AppText variant="footnote" tone="danger" accessibilityLiveRegion="polite">
-                {errors.birthDay ?? errors.birthMonth ?? errors.birthYear}
+            <View style={styles.field}>
+              <AppText variant="footnoteStrong" tone="secondary">
+                Date of birth
               </AppText>
-            ) : null}
-          </View>
-        </View>
-      ) : null}
+              <DateOfBirthPicker value={birthDate} onChange={setBirthDate} />
+            </View>
+          </Reveal>
+        ) : null}
 
-      {step === 'body' ? (
-        <View style={styles.section}>
-          <AppInput
-            label="Height"
-            unit="cm"
-            value={values.heightCm}
-            onChangeText={(text) => updateField('heightCm', text)}
-            errorMessage={errors.heightCm}
-            placeholder="165"
-            keyboardType="decimal-pad"
-            returnKeyType="next"
-            onSubmitEditing={() => weightRef.current?.focus()}
-            autoFocus
-          />
-          <AppInput
-            ref={weightRef}
-            label="Weight"
-            unit="kg"
-            value={values.weightKg}
-            onChangeText={(text) => updateField('weightKg', text)}
-            errorMessage={errors.weightKg}
-            placeholder="68"
-            keyboardType="decimal-pad"
-          />
-        </View>
-      ) : null}
-
-      {step === 'lifestyle' ? (
-        <View style={styles.section}>
-          <View style={styles.field}>
-            <AppText variant="footnoteStrong" tone="secondary">
-              Goal
-            </AppText>
-            <AppSegmentedControl
-              options={GOAL_OPTIONS}
-              selectedValue={values.goal}
-              onChange={(goal) => updateField('goal', goal)}
-              accessibilityLabel="Goal"
+        {step === 'body' ? (
+          <Reveal order={1} style={styles.section}>
+            <AppInput
+              label="Height"
+              unit="cm"
+              value={body.heightCm}
+              onChangeText={(text) => setBody((current) => ({ ...current, heightCm: text }))}
+              errorMessage={errors.heightCm}
+              placeholder="165"
+              keyboardType="decimal-pad"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => weightRef.current?.focus()}
+              autoFocus
             />
-          </View>
-          <View style={styles.field}>
-            <AppText variant="footnoteStrong" tone="secondary">
-              Activity level
-            </AppText>
-            <AppChoiceList
-              options={ACTIVITY_LEVEL_OPTIONS}
-              selectedValue={values.activityLevel}
-              onChange={(activityLevel) => updateField('activityLevel', activityLevel)}
-              accessibilityLabel="Activity level"
+            <AppInput
+              ref={weightRef}
+              label="Weight"
+              unit="kg"
+              value={body.weightKg}
+              onChangeText={(text) => setBody((current) => ({ ...current, weightKg: text }))}
+              errorMessage={errors.weightKg}
+              placeholder="68"
+              keyboardType="decimal-pad"
+              returnKeyType="done"
+              onSubmitEditing={handleContinue}
             />
-          </View>
-        </View>
-      ) : null}
+          </Reveal>
+        ) : null}
 
-      {step === 'targets' && profile && targets && suggestedTargets ? (
-        <View style={styles.section}>
-          {saveError ? <FormAlert message={saveError} /> : null}
-          <TargetsEditor targets={targets} suggestedTargets={suggestedTargets} onChange={setAdjustedTargets} />
-          <AppText variant="footnote" tone="secondary">
-            Your body uses about {Math.round(calculateBmr(profile)).toLocaleString()} kcal a day at rest and about{' '}
-            {Math.round(calculateMaintenanceCalories(profile)).toLocaleString()} kcal with your activity (Mifflin–St Jeor).
-          </AppText>
-        </View>
-      ) : null}
+        {step === 'lifestyle' ? (
+          <Reveal order={1} style={styles.section}>
+            <View style={styles.field}>
+              <AppText variant="footnoteStrong" tone="secondary">
+                Goal
+              </AppText>
+              <AppSegmentedControl options={GOAL_OPTIONS} selectedValue={goal} onChange={setGoal} accessibilityLabel="Goal" />
+            </View>
+            <View style={styles.field}>
+              <AppText variant="footnoteStrong" tone="secondary">
+                Activity level
+              </AppText>
+              <AppChoiceList
+                options={ACTIVITY_LEVEL_OPTIONS}
+                selectedValue={activityLevel}
+                onChange={setActivityLevel}
+                accessibilityLabel="Activity level"
+              />
+            </View>
+          </Reveal>
+        ) : null}
+
+        {step === 'plan' && plan && profile ? (
+          <Reveal order={1} style={styles.section}>
+            {saveError ? <FormAlert message={saveError} /> : null}
+            <PlanSummary plan={plan} goal={profile.goal} />
+            <AppText variant="footnote" tone="tertiary">
+              Based on the Mifflin–St Jeor equation. You can fine-tune your targets any time in Profile → Body & goals.
+            </AppText>
+          </Reveal>
+        ) : null}
+      </View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginBottom: -SPACING.md },
+  stepBody: { gap: SPACING.xl },
   heading: { gap: SPACING.sm },
   section: { gap: SPACING.xl },
   field: { gap: SPACING.sm },
-  dateRow: { flexDirection: 'row', gap: SPACING.md },
-  dateDay: { flex: 1 },
-  dateYear: { flex: 1.6 },
 });

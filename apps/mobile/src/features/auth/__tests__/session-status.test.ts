@@ -7,6 +7,9 @@ const completeAccount: Account = {
   id: 'u1',
   email: 'a@b.co',
   fullName: 'A',
+  details: { gender: null, phone: null, country: null, city: null, avatarUrl: null },
+  targetsSource: 'recommended',
+  createdAt: null,
   profile: { dateOfBirth: '1999-04-12', sex: 'female', heightCm: 163, weightKg: 64, activityLevel: 'light', goal: 'lose' },
   targets: { calories: 1650, proteinGrams: 115, carbsGrams: 180, fatGrams: 50 },
 };

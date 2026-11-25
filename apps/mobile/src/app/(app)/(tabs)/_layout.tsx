@@ -1,37 +1,25 @@
-import { NativeTabs } from 'expo-router/native-tabs';
+import { Tabs } from 'expo-router/tabs';
 
+import { PillTabBar } from '@/features/app-shell/components/PillTabBar';
 import { useAppTheme } from '@/hooks/use-app-theme';
 
-/**
- * Four destinations (Hick's law; consultations join in FYP-2). Native system tab bar so it
- * looks and behaves like every other app on the device (Jakob's law).
- */
+/** Four destinations in a floating pill bar (consultations join in part 2). */
 export default function TabsLayout() {
   const { colors } = useAppTheme();
 
   return (
-    <NativeTabs
-      backgroundColor={colors.surface}
-      tintColor={colors.primary}
-      indicatorColor={colors.primarySoft}
-      labelStyle={{ color: colors.textSecondary, selected: { color: colors.primary } }}
+    <Tabs
+      tabBar={(props) => <PillTabBar {...props} />}
+      screenOptions={{
+        headerShown: false,
+        sceneStyle: { backgroundColor: colors.background },
+        animation: 'shift',
+      }}
     >
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
-        <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="nutrition">
-        <NativeTabs.Trigger.Icon sf="fork.knife" md="restaurant" />
-        <NativeTabs.Trigger.Label>Nutrition</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="fitness">
-        <NativeTabs.Trigger.Icon sf="figure.strengthtraining.traditional" md="fitness_center" />
-        <NativeTabs.Trigger.Label>Fitness</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon sf={{ default: 'person', selected: 'person.fill' }} md="person" />
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="nutrition" options={{ title: 'Nutrition' }} />
+      <Tabs.Screen name="fitness" options={{ title: 'Fitness' }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+    </Tabs>
   );
 }
