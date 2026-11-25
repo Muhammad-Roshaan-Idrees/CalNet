@@ -1,6 +1,6 @@
 import { Redirect } from 'expo-router';
 
-import { useOnboarding } from '@/features/onboarding/onboarding-context';
+import { useOnboarding } from '@/features/onboarding/providers/onboarding-provider';
 
 /**
  * The app opens at `/`. While signed out: first launch goes to onboarding, every later

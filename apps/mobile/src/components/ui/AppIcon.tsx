@@ -12,6 +12,7 @@ type SymbolName = ComponentProps<typeof SymbolView>['name'];
  */
 const ICONS = {
   add: { ios: 'plus', android: 'add', web: 'add' },
+  arrowRight: { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' },
   back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
   bolt: { ios: 'bolt.fill', android: 'bolt', web: 'bolt' },
   calendar: { ios: 'calendar', android: 'calendar_today', web: 'calendar_today' },
@@ -42,10 +43,13 @@ const ICONS = {
   run: { ios: 'figure.run', android: 'directions_run', web: 'directions_run' },
   scale: { ios: 'scalemass.fill', android: 'monitor_weight', web: 'monitor_weight' },
   search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
+  star: { ios: 'star.fill', android: 'star', web: 'star' },
   sparkles: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
   target: { ios: 'target', android: 'target', web: 'target' },
   timer: { ios: 'timer', android: 'timer', web: 'timer' },
   trophy: { ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' },
+  verified: { ios: 'checkmark.seal.fill', android: 'verified', web: 'verified' },
+  video: { ios: 'video.fill', android: 'videocam', web: 'videocam' },
   visibility: { ios: 'eye', android: 'visibility', web: 'visibility' },
   visibilityOff: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
 } as const satisfies Record<string, SymbolName>;

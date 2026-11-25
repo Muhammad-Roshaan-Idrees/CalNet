@@ -1,18 +1,26 @@
 import type { TextStyle } from 'react-native';
 
-/** Type ramp modelled on the iOS/Material system scales. Uses the platform system font. */
+import { FONT_FAMILY } from './fonts';
+
+/** Type ramp. Headings use Manrope, text uses DM Sans; weights come from the family. */
 export const TYPOGRAPHY = {
-  display: { fontSize: 40, lineHeight: 46, fontWeight: '700', letterSpacing: -0.8 },
-  largeTitle: { fontSize: 30, lineHeight: 36, fontWeight: '700', letterSpacing: -0.5 },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3 },
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: '600', letterSpacing: -0.2 },
-  body: { fontSize: 16, lineHeight: 22, fontWeight: '400' },
-  bodyStrong: { fontSize: 16, lineHeight: 22, fontWeight: '600' },
-  callout: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
-  footnote: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
-  footnoteStrong: { fontSize: 13, lineHeight: 18, fontWeight: '600' },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '500', letterSpacing: 0.2 },
-  overline: { fontSize: 12, lineHeight: 16, fontWeight: '600', letterSpacing: 0.8, textTransform: 'uppercase' },
+  display: { fontFamily: FONT_FAMILY.displayExtraBold, fontSize: 36, lineHeight: 42, letterSpacing: -0.9 },
+  largeTitle: { fontFamily: FONT_FAMILY.displayExtraBold, fontSize: 30, lineHeight: 36, letterSpacing: -0.7 },
+  title: { fontFamily: FONT_FAMILY.displayBold, fontSize: 22, lineHeight: 28, letterSpacing: -0.35 },
+  heading: { fontFamily: FONT_FAMILY.displayBold, fontSize: 18, lineHeight: 24, letterSpacing: -0.2 },
+  body: { fontFamily: FONT_FAMILY.bodyRegular, fontSize: 16, lineHeight: 24 },
+  bodyStrong: { fontFamily: FONT_FAMILY.bodySemiBold, fontSize: 16, lineHeight: 24 },
+  callout: { fontFamily: FONT_FAMILY.bodyRegular, fontSize: 15, lineHeight: 21 },
+  footnote: { fontFamily: FONT_FAMILY.bodyRegular, fontSize: 13, lineHeight: 18 },
+  footnoteStrong: { fontFamily: FONT_FAMILY.bodySemiBold, fontSize: 13, lineHeight: 18 },
+  caption: { fontFamily: FONT_FAMILY.bodyMedium, fontSize: 12, lineHeight: 16, letterSpacing: 0.1 },
+  overline: {
+    fontFamily: FONT_FAMILY.bodyBold,
+    fontSize: 11,
+    lineHeight: 14,
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+  },
 } as const satisfies Record<string, TextStyle>;
 
 export type TypographyVariant = keyof typeof TYPOGRAPHY;

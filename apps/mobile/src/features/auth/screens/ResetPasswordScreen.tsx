@@ -6,8 +6,8 @@ import { AppButton, AppInput, Screen } from '@/components/ui';
 import { getFieldErrors, hasErrors, type FieldErrors } from '@/lib/validation';
 import { SPACING } from '@/theme';
 
-import { resetPassword } from '../auth-api';
-import { PASSWORD_MIN_LENGTH, resetPasswordSchema, type ResetPasswordValues } from '../auth-schemas';
+import { resetPassword } from '../api/auth-api';
+import { PASSWORD_MIN_LENGTH, resetPasswordSchema, type ResetPasswordValues } from '../auth-schema';
 import { AuthHeader } from '../components/AuthHeader';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
 
