@@ -1,119 +1,169 @@
-import type { UserProfile } from '@/features/profile/profile-types';
-import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
-import { createId, simulateNetwork } from '@/lib/mock-network';
+import type { Session } from '@supabase/supabase-js';
 
-import type { SignInValues, SignUpValues } from '../auth-schema';
-import { AuthError, type UserAccount } from '../auth-types';
-import { DEMO_ACCOUNT, SEED_USERS } from '../data/mock-users';
+import { isSupabaseConfigured, supabase } from '@/lib/supabase/client';
+
+import { normalizeEmail, type SignInValues, type SignUpValues } from '../auth-schema';
+import { AuthError } from '../auth-types';
+import { AUTH_MESSAGES, formatLockMessage, toAuthError } from '../lib/auth-errors';
 
 /**
- * In-memory auth API. This is the only module to change when Supabase Auth is wired in:
- * screens and the session provider call these functions and nothing else.
+ * Every call to Supabase Auth goes through here, and every failure leaves as an
+ * `AuthError` with a message ready to show. Screens never talk to Supabase directly.
  */
 
-/** WBS 3.3.2.3: verification links expire after 15 minutes. */
-export const VERIFICATION_LINK_LIFETIME_MS = 15 * 60 * 1000;
-
-const accounts = new Map<string, UserAccount>(SEED_USERS.map((user) => [user.email, user]));
-const passwords = new Map<string, string>([[DEMO_ACCOUNT.email, DEMO_ACCOUNT.password]]);
-
-function normaliseEmail(email: string): string {
-  return email.trim().toLowerCase();
+function assertConfigured(): void {
+  if (!isSupabaseConfigured) throw new AuthError(AUTH_MESSAGES['not-configured'], 'not-configured');
 }
 
-export async function signInWithEmail({ email, password }: SignInValues): Promise<UserAccount> {
-  await simulateNetwork();
-  const key = normaliseEmail(email);
-  const account = accounts.get(key);
-  if (!account || passwords.get(key) !== password) {
-    throw new AuthError('That email and password don’t match an account.', 'invalid-credentials');
+// ---------------------------------------------------------------------------------------
+// Sign up and email verification (6-digit code)
+// ---------------------------------------------------------------------------------------
+
+export type SignUpResult =
+  /** The usual case: a code was emailed and must be entered next. */
+  | { kind: 'verification-needed'; email: string }
+  /** Email confirmation is switched off in Supabase, so the user is already signed in. */
+  | { kind: 'signed-in'; session: Session };
+
+export async function signUp({ fullName, email, password }: SignUpValues): Promise<SignUpResult> {
+  assertConfigured();
+  const address = normalizeEmail(email);
+  const { data, error } = await supabase.auth.signUp({
+    email: address,
+    password,
+    options: { data: { full_name: fullName.trim() } },
+  });
+  if (error) throw toAuthError(error);
+
+  // With email confirmation on, Supabase hides whether an address exists; a confirmed
+  // account comes back with no identities.
+  if (data.user && data.user.identities?.length === 0) {
+    throw new AuthError(AUTH_MESSAGES['email-in-use'], 'email-in-use');
   }
-  return account;
+  if (data.session) return { kind: 'signed-in', session: data.session };
+  return { kind: 'verification-needed', email: address };
 }
 
-export async function signInWithGoogle(): Promise<UserAccount> {
-  await simulateNetwork(900);
-  const email = 'google.user@gmail.com';
-  const existing = accounts.get(email);
-  if (existing) return existing;
-
-  const account: UserAccount = {
-    id: createId('user'),
-    fullName: 'Google User',
-    email,
-    provider: 'google',
-    roles: ['customer'],
-    isEmailVerified: true,
-    profile: null,
-    targets: null,
-  };
-  accounts.set(email, account);
-  return account;
+export async function verifySignUpCode(email: string, code: string): Promise<Session> {
+  assertConfigured();
+  const { data, error } = await supabase.auth.verifyOtp({ email: normalizeEmail(email), token: code, type: 'email' });
+  if (error) throw toAuthError(error);
+  if (!data.session) throw new AuthError(AUTH_MESSAGES['invalid-code'], 'invalid-code');
+  return data.session;
 }
 
-export async function signUpWithEmail({ fullName, email, password }: SignUpValues): Promise<UserAccount> {
-  await simulateNetwork();
-  const key = normaliseEmail(email);
-  if (accounts.has(key)) {
-    throw new AuthError('An account with this email already exists. Sign in instead.', 'email-in-use');
+export async function resendSignUpCode(email: string): Promise<void> {
+  assertConfigured();
+  const { error } = await supabase.auth.resend({ type: 'signup', email: normalizeEmail(email) });
+  if (error) throw toAuthError(error);
+}
+
+// ---------------------------------------------------------------------------------------
+// Sign in, with the 5-attempt / 15-minute lockout (FR-07)
+// ---------------------------------------------------------------------------------------
+
+export async function signIn({ email, password }: SignInValues): Promise<Session> {
+  assertConfigured();
+  const address = normalizeEmail(email);
+
+  const lockedUntil = await getLockedUntil(address);
+  if (lockedUntil) throw new AuthError(formatLockMessage(lockedUntil), 'locked', lockedUntil);
+
+  const { data, error } = await supabase.auth.signInWithPassword({ email: address, password });
+  if (error) {
+    const authError = toAuthError(error);
+    if (authError.code === 'invalid-credentials') {
+      const newLock = await recordFailedLogin(address);
+      if (newLock) throw new AuthError(formatLockMessage(newLock), 'locked', newLock);
+    }
+    throw authError;
   }
-  const account: UserAccount = {
-    id: createId('user'),
-    fullName: fullName.trim(),
-    email: key,
-    provider: 'email',
-    roles: ['customer'],
-    isEmailVerified: false,
-    profile: null,
-    targets: null,
-  };
-  accounts.set(key, account);
-  passwords.set(key, password);
-  return account;
+
+  void clearFailedLogins();
+  return data.session;
 }
 
-/** Sends a fresh single-use link and returns when it expires. */
-export async function sendVerificationEmail(email: string): Promise<{ expiresAt: number }> {
-  await simulateNetwork(500);
-  void email;
-  return { expiresAt: Date.now() + VERIFICATION_LINK_LIFETIME_MS };
+/**
+ * The lockout functions come from `supabase/migrations/0001`. If that SQL has not been run
+ * yet, sign-in still works; only the lockout is skipped (and logged in development).
+ */
+async function getLockedUntil(email: string): Promise<number | null> {
+  const { data, error } = await supabase.rpc('login_lock_status', { p_email: email });
+  if (error) {
+    warnLockoutUnavailable(error.message);
+    return null;
+  }
+  return data ? new Date(data).getTime() : null;
 }
 
-/** Stand-in for the user tapping the link in their inbox. */
-export async function confirmEmailVerification(email: string): Promise<UserAccount> {
-  await simulateNetwork(600);
-  const account = accounts.get(normaliseEmail(email));
-  if (!account) throw new AuthError('We couldn’t find that account.', 'unknown');
-  const verified = { ...account, isEmailVerified: true };
-  accounts.set(verified.email, verified);
-  return verified;
+async function recordFailedLogin(email: string): Promise<number | null> {
+  const { data, error } = await supabase.rpc('record_failed_login', { p_email: email });
+  if (error) {
+    warnLockoutUnavailable(error.message);
+    return null;
+  }
+  return data ? new Date(data).getTime() : null;
 }
 
-/** Always resolves, so the screen never reveals which emails have accounts. */
+async function clearFailedLogins(): Promise<void> {
+  const { error } = await supabase.rpc('clear_failed_logins');
+  if (error) warnLockoutUnavailable(error.message);
+}
+
+function warnLockoutUnavailable(reason: string): void {
+  if (__DEV__) console.warn(`CalNet: login lockout unavailable (${reason}). Run supabase/migrations/0001.`);
+}
+
+// ---------------------------------------------------------------------------------------
+// Forgotten password (6-digit code, then a new password)
+// ---------------------------------------------------------------------------------------
+
+/** Always looks successful for unknown emails, so the screen never reveals who has an account. */
 export async function requestPasswordReset(email: string): Promise<void> {
-  await simulateNetwork();
-  void email;
+  assertConfigured();
+  const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(email));
+  if (error) throw toAuthError(error);
 }
 
-export async function resetPassword(email: string, newPassword: string): Promise<void> {
-  await simulateNetwork();
-  const key = normaliseEmail(email);
-  if (accounts.has(key)) passwords.set(key, newPassword);
+/** A correct code signs the user in with a recovery session, used only to set a new password. */
+export async function verifyResetCode(email: string, code: string): Promise<Session> {
+  assertConfigured();
+  const { data, error } = await supabase.auth.verifyOtp({ email: normalizeEmail(email), token: code, type: 'recovery' });
+  if (error) throw toAuthError(error);
+  if (!data.session) throw new AuthError(AUTH_MESSAGES['invalid-code'], 'invalid-code');
+  return data.session;
 }
 
-export async function saveProfile(
-  userId: string,
-  profile: UserProfile,
-  targets: NutritionTargets,
-): Promise<UserAccount> {
-  await simulateNetwork(600);
-  const account = [...accounts.values()].find((candidate) => candidate.id === userId);
-  if (!account) throw new AuthError('We couldn’t find that account.', 'unknown');
-  const updated = { ...account, profile, targets };
-  accounts.set(updated.email, updated);
-  return updated;
+export async function setNewPassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw toAuthError(error);
+  // A reset means the old password may be known to someone else: end every other session.
+  await supabase.auth.signOut({ scope: 'others' });
 }
 
-export async function signOut(): Promise<void> {
-  await simulateNetwork(300);
+// ---------------------------------------------------------------------------------------
+// Signed-in account security (FR-09, FR-10, FR-11)
+// ---------------------------------------------------------------------------------------
+
+export async function changePassword(email: string, currentPassword: string, newPassword: string): Promise<void> {
+  assertConfigured();
+  // Confirm the current password first; Supabase would otherwise accept any signed-in change.
+  const { error: verifyError } = await supabase.auth.signInWithPassword({ email: normalizeEmail(email), password: currentPassword });
+  if (verifyError) {
+    const authError = toAuthError(verifyError);
+    if (authError.code === 'invalid-credentials') {
+      throw new AuthError(AUTH_MESSAGES['wrong-current-password'], 'wrong-current-password');
+    }
+    throw authError;
+  }
+  const { error } = await supabase.auth.updateUser({ password: newPassword });
+  if (error) throw toAuthError(error);
+  await supabase.auth.signOut({ scope: 'others' });
+}
+
+/** `local` ends this device only; `global` ends every device signed in to this account. */
+export async function signOut(scope: 'local' | 'global' = 'local'): Promise<void> {
+  const { error } = await supabase.auth.signOut({ scope });
+  // Signing out locally must always work, even offline: the session is removed from the device.
+  if (error && scope === 'global') throw toAuthError(error);
 }

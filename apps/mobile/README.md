@@ -2,19 +2,20 @@
 
 The CalNet user app (Expo + React Native + Expo Router). Users sign up, set their profile, get calorie and macro targets, log food and track workouts.
 
-> **Status:** onboarding, auth and profile setup screens are built. The Today, Nutrition, Fitness and Profile tabs are placeholders. Data runs on **in-memory mocks**; each feature's `api/` folder is the only code that changes when Supabase is connected.
+> **Status:** splash, onboarding and **auth are live on Supabase** (sign up with a 6-digit email code, sign in with lockout, password reset by code, change password, sign out here or everywhere, offline start-up). Profile setup saves to Supabase. The Today, Nutrition and Fitness tabs are placeholders.
 
 ## Getting started
 
 ```bash
-cp .env.example .env   # fill in the Supabase values (not read yet: the app still uses mocks)
+cp .env.example .env   # Supabase URL + publishable key
 npm install
 npm start              # then press a (Android), i (iOS) or w (web)
 npm run lint
 npm run typecheck
+npm test               # unit tests (Jest)
 ```
 
-Demo sign-in: `demo@calnet.app` (password in `src/features/auth/data/mock-users.ts`).
+First-time Supabase setup, SQL, email templates, APK builds and the test checklist: [docs/auth-setup.md](../../docs/auth-setup.md).
 
 ## Folder structure
 
@@ -38,7 +39,7 @@ src/
     <feature>-types.ts    types
     <feature>-schema.ts   zod validation schemas
   hooks/                  shared hooks
-  lib/                    shared helpers (dates, validation, mock network)
+  lib/                    shared helpers (dates, validation); supabase/ holds the client and DB types
   theme/                  colors, spacing, typography, motion tokens
 ```
 

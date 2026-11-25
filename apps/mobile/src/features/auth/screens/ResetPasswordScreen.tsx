@@ -1,81 +1,131 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { StyleSheet, View, type TextInputInstance } from 'react-native';
 
-import { AppButton, AppInput, Screen } from '@/components/ui';
-import { getFieldErrors, hasErrors, type FieldErrors } from '@/lib/validation';
+import { AppButton, AppIcon, AppInput, AppText, AppTextButton, FormAlert, Reveal, Screen } from '@/components/ui';
+import { useAppTheme } from '@/hooks/use-app-theme';
+import { useZodForm } from '@/hooks/use-zod-form';
 import { SPACING } from '@/theme';
 
-import { resetPassword } from '../api/auth-api';
-import { PASSWORD_MIN_LENGTH, resetPasswordSchema, type ResetPasswordValues } from '../auth-schema';
+import { newPasswordSchema, PASSWORD_MIN_LENGTH } from '../auth-schema';
 import { AuthHeader } from '../components/AuthHeader';
 import { PasswordStrengthMeter } from '../components/PasswordStrengthMeter';
+import { toAuthError } from '../lib/auth-errors';
+import { useSession } from '../providers/session-provider';
 
-/** Opened from the reset link (deep link). The email comes from the link's token in production. */
+/** How long the "Password updated" confirmation stays before the app opens. */
+const SUCCESS_HOLD_MS = 1400;
+
+/** Step 3 of a reset: reachable only with a verified reset code (recovery session). */
 export function ResetPasswordScreen() {
-  const router = useRouter();
-  const { email } = useLocalSearchParams<{ email?: string }>();
+  const { completePasswordReset, finishPasswordRecovery, cancelPasswordReset } = useSession();
+  const confirmRef = useRef<TextInputInstance>(null);
+  const form = useZodForm(newPasswordSchema, { password: '', confirmPassword: '' });
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, setSaving] = useState(false);
+  const [isDone, setDone] = useState(false);
 
-  const [values, setValues] = useState<ResetPasswordValues>({ password: '', confirmPassword: '' });
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors<ResetPasswordValues>>({});
-  const [hasTriedSubmit, setHasTriedSubmit] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-
-  const updateField = (field: keyof ResetPasswordValues, value: string) => {
-    const nextValues = { ...values, [field]: value };
-    setValues(nextValues);
-    if (hasTriedSubmit) setFieldErrors(getFieldErrors(resetPasswordSchema, nextValues));
-  };
+  useEffect(() => {
+    if (!isDone) return;
+    const timer = setTimeout(finishPasswordRecovery, SUCCESS_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [isDone, finishPasswordRecovery]);
 
   const handleSubmit = async () => {
-    setHasTriedSubmit(true);
-    const errors = getFieldErrors(resetPasswordSchema, values);
-    setFieldErrors(errors);
-    if (hasErrors(errors)) return;
-
-    setIsSaving(true);
-    await resetPassword(email ?? '', values.password);
-    router.dismissTo({ pathname: '/sign-in', params: { notice: 'password-reset' } });
+    const values = form.validate();
+    if (!values) return;
+    setError(null);
+    setSaving(true);
+    try {
+      await completePasswordReset(values.password);
+      setDone(true);
+    } catch (caught) {
+      setError(toAuthError(caught).message);
+    } finally {
+      setSaving(false);
+    }
   };
 
+  if (isDone) return <PasswordUpdated />;
+
   return (
-    <Screen hasNativeHeader footer={<AppButton label="Save new password" onPress={handleSubmit} isLoading={isSaving} />}>
-      <AuthHeader
-        title="Choose a new password"
-        subtitle={email ? `For ${email}. You’ll use it to sign in from now on.` : 'You’ll use it to sign in from now on.'}
-      />
-      <View style={styles.fields}>
+    <Screen
+      footer={
+        <>
+          <AppButton label="Update password" onPress={handleSubmit} isLoading={isSaving} />
+          <View style={styles.center}>
+            <AppTextButton label="Cancel" tone="secondary" onPress={() => void cancelPasswordReset()} />
+          </View>
+        </>
+      }
+    >
+      <AuthHeader icon="lock" title="New password" subtitle={`Use at least ${PASSWORD_MIN_LENGTH} characters.`} />
+      <Reveal order={2} style={styles.group}>
+        {error ? <FormAlert message={error} /> : null}
         <View style={styles.passwordGroup}>
           <AppInput
             label="New password"
-            value={values.password}
-            onChangeText={(text) => updateField('password', text)}
-            errorMessage={fieldErrors.password}
-            helperText={values.password ? undefined : `At least ${PASSWORD_MIN_LENGTH} characters.`}
+            value={form.values.password}
+            onChangeText={(text) => form.setField('password', text)}
+            errorMessage={form.errors.password}
             isPassword
+            autoFocus
             autoComplete="new-password"
             textContentType="newPassword"
-            autoFocus
+            returnKeyType="next"
+            submitBehavior="submit"
+            onSubmitEditing={() => confirmRef.current?.focus()}
           />
-          {values.password ? <PasswordStrengthMeter password={values.password} /> : null}
+          <PasswordStrengthMeter password={form.values.password} />
         </View>
         <AppInput
-          label="Confirm new password"
-          value={values.confirmPassword}
-          onChangeText={(text) => updateField('confirmPassword', text)}
-          errorMessage={fieldErrors.confirmPassword}
+          ref={confirmRef}
+          label="Confirm password"
+          value={form.values.confirmPassword}
+          onChangeText={(text) => form.setField('confirmPassword', text)}
+          errorMessage={form.errors.confirmPassword}
           isPassword
           autoComplete="new-password"
           textContentType="newPassword"
           returnKeyType="done"
           onSubmitEditing={handleSubmit}
         />
-      </View>
+      </Reveal>
     </Screen>
   );
 }
 
+function PasswordUpdated() {
+  const { colors } = useAppTheme();
+  return (
+    <Screen isScrollable={false} contentStyle={styles.successContent}>
+      <Reveal style={[styles.successBadge, { backgroundColor: colors.accentSoft }]}>
+        <AppIcon name="check" size={34} color={colors.accent} />
+      </Reveal>
+      <Reveal order={2} style={styles.successText}>
+        <AppText variant="title" align="center" accessibilityRole="header">
+          Password updated
+        </AppText>
+        <AppText variant="body" tone="secondary" align="center">
+          Other devices have been signed out.
+        </AppText>
+      </Reveal>
+    </Screen>
+  );
+}
+
+const BADGE_SIZE = 80;
+
 const styles = StyleSheet.create({
-  fields: { gap: SPACING.lg },
-  passwordGroup: { gap: SPACING.md },
+  group: { gap: SPACING.lg },
+  passwordGroup: { gap: SPACING.sm },
+  center: { alignItems: 'center' },
+  successContent: { alignItems: 'center', justifyContent: 'center', gap: SPACING.xl },
+  successBadge: {
+    width: BADGE_SIZE,
+    height: BADGE_SIZE,
+    borderRadius: BADGE_SIZE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  successText: { gap: SPACING.sm, alignItems: 'center' },
 });

@@ -16,8 +16,6 @@ export default function AuthLayout() {
         headerStyle: { backgroundColor: colors.background },
         contentStyle: { backgroundColor: colors.background },
       }}
-    >
-      <Stack.Screen name="onboarding" options={{ headerShown: false, animation: 'fade' }} />
-    </Stack>
+    />
   );
 }

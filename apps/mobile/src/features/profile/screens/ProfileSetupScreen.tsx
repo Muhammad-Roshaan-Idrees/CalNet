@@ -13,6 +13,7 @@ import {
   ProgressBar,
   Screen,
 } from '@/components/ui';
+import { toAuthError } from '@/features/auth/lib/auth-errors';
 import { useSession } from '@/features/auth/providers/session-provider';
 import { TargetsEditor } from '@/features/nutrition/components/TargetsEditor';
 import { calculateBmr, calculateMaintenanceCalories, calculateSuggestedTargets } from '@/features/nutrition/lib/nutrition-targets';
@@ -57,7 +58,7 @@ type SetupFormValues = {
  * starts partly filled because the account step is already done (goal gradient), smart defaults.
  */
 export function ProfileSetupScreen() {
-  const { user, completeProfile, signOut } = useSession();
+  const { account, completeProfile, signOut } = useSession();
   const monthRef = useRef<TextInputInstance>(null);
   const yearRef = useRef<TextInputInstance>(null);
   const weightRef = useRef<TextInputInstance>(null);
@@ -79,7 +80,7 @@ export function ProfileSetupScreen() {
   const [saveError, setSaveError] = useState<string | null>(null);
 
   const step = STEPS[stepIndex];
-  const firstName = user?.fullName.split(' ')[0];
+  const firstName = account?.fullName.split(' ')[0];
 
   const profile = useMemo<UserProfile | null>(() => {
     const dateOfBirth = toIsoDate(values.birthYear, values.birthMonth, values.birthDay);
@@ -120,8 +121,11 @@ export function ProfileSetupScreen() {
       setSaveError(null);
       try {
         await completeProfile(profile, targets);
-      } catch {
-        setSaveError('We couldn’t save your details. Check your connection and try again.');
+      } catch (error) {
+        const authError = toAuthError(error);
+        setSaveError(
+          authError.code === 'offline' ? 'You’re offline. Connect to save your details.' : 'We couldn’t save your details. Please try again.',
+        );
         setIsSaving(false);
       }
       return;
