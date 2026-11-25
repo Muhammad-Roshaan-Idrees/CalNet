@@ -66,7 +66,8 @@ export function AnimatedSplash({ isAppReady, onFinish }: AnimatedSplashProps) {
   const progressFill = useSharedValue(0);
   const visibility = useSharedValue(1);
 
-  const logoWidth = Math.min(LOGO_MAX_WIDTH, screenWidth - SPACING.lg * 2);
+  // Width is 0 during server rendering on web; fall back to the design width there.
+  const logoWidth = screenWidth > 0 ? Math.min(LOGO_MAX_WIDTH, screenWidth - SPACING.lg * 2) : LOGO_MAX_WIDTH;
 
   useEffect(() => {
     // Reanimated honours the system Reduce Motion setting, so these resolve instantly there.
