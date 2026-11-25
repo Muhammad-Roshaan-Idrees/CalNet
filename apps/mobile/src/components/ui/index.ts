@@ -17,3 +17,5 @@ export { ProgressBar } from './ProgressBar';
 export { ProgressRing } from './ProgressRing';
 export { Screen } from './Screen';
 export { SectionHeader } from './SectionHeader';
+export { OfflineNotice } from './OfflineNotice';
+export { Reveal } from './Reveal';

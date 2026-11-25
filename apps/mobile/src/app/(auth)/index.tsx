@@ -3,11 +3,10 @@ import { Redirect } from 'expo-router';
 import { useOnboarding } from '@/features/onboarding/providers/onboarding-provider';
 
 /**
- * The app opens at `/`. While signed out: first launch goes to onboarding, every later
- * launch goes straight to Sign In. The splash covers the brief `loading` state.
+ * Entry to the signed-out screens: "Get started" on onboarding opens sign-up, everything
+ * else (Skip, Sign in, or a later launch) opens sign-in.
  */
 export default function AuthIndex() {
-  const { status } = useOnboarding();
-  if (status === 'loading') return null;
-  return <Redirect href={status === 'seen' ? '/sign-in' : '/onboarding'} />;
+  const { nextAuthRoute } = useOnboarding();
+  return <Redirect href={nextAuthRoute} />;
 }

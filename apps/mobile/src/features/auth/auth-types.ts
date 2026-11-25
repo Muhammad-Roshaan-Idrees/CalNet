@@ -1,32 +1,46 @@
-import type { UserProfile } from '@/features/profile/profile-types';
 import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
+import type { UserProfile } from '@/features/profile/profile-types';
 
-/** WBS 3.3.4: account roles. Admin roles live in the Admin Panel, not the mobile app. */
-export type UserRole = 'customer' | 'expert';
+/**
+ * Drives which route group is reachable (see `src/app/_layout.tsx`):
+ * signedOut → auth screens, unverified → verify email, passwordRecovery → new password,
+ * needsProfile → setup, ready → app.
+ */
+export type SessionStatus = 'loading' | 'signedOut' | 'unverified' | 'passwordRecovery' | 'needsProfile' | 'ready';
 
-export type AuthProvider = 'email' | 'google';
-
-export type UserAccount = {
+/** The signed-in person as the app sees them. */
+export type Account = {
   id: string;
-  fullName: string;
   email: string;
-  provider: AuthProvider;
-  roles: UserRole[];
-  isEmailVerified: boolean;
+  fullName: string;
+  /** Null until profile setup is finished. */
   profile: UserProfile | null;
   targets: NutritionTargets | null;
 };
 
-/**
- * Drives which route group is reachable (see `src/app/_layout.tsx`):
- * signedOut → auth screens, unverified → verify email, needsProfile → setup, ready → app.
- */
-export type SessionStatus = 'loading' | 'signedOut' | 'unverified' | 'needsProfile' | 'ready';
+export type AuthErrorCode =
+  | 'invalid-credentials'
+  | 'email-not-confirmed'
+  | 'email-in-use'
+  | 'weak-password'
+  | 'same-password'
+  | 'wrong-current-password'
+  | 'invalid-code'
+  | 'rate-limited'
+  | 'locked'
+  | 'offline'
+  | 'email-send-failed'
+  | 'email-not-authorized'
+  | 'server-error'
+  | 'not-configured'
+  | 'unknown';
 
 export class AuthError extends Error {
   constructor(
     message: string,
-    readonly code: 'invalid-credentials' | 'email-in-use' | 'link-expired' | 'unknown',
+    readonly code: AuthErrorCode,
+    /** For `locked`: when the account can try again. For `rate-limited`: when a resend is allowed. */
+    readonly retryAt?: number,
   ) {
     super(message);
     this.name = 'AuthError';
