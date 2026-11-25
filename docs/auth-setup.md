@@ -39,7 +39,9 @@ Supabase's built-in email server sends only a few emails per hour and is meant f
 1. `supabase/migrations/0001_auth_and_profiles.sql`: profiles, preferences, security rules, sign-up trigger, login lockout.
 2. `supabase/migrations/0002_cleanup_unverified_accounts.sql`: first enable **Database → Extensions → pg_cron**, then run this. It deletes accounts never verified after 7 days (FR-03).
 
-Both are safe to run again.
+3. `supabase/migrations/0003_align_existing_profiles.sql`: upgrades a `profiles` table that existed before 0001 (keeps its data) and fixes the sign-up trigger. Fixes **"Database error saving new user"**.
+
+All three are safe to run again.
 
 ## 3. Run on your phone (Expo Go)
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppButton, AppTextButton, FormAlert, Reveal, Screen } from '@/components/ui';
+import { useOnboarding, type PostOnboardingRoute } from '@/features/onboarding/providers/onboarding-provider';
 import { SPACING } from '@/theme';
 
 import { OTP_LENGTH } from '../auth-schema';
@@ -20,6 +21,13 @@ export function VerifyEmailScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [isVerifying, setVerifying] = useState(false);
   const [sentAt] = useState(() => Date.now());
+  const { setNextAuthRoute } = useOnboarding();
+
+  /** Leaves the code screen. "Sign in" covers people who confirmed through an emailed link. */
+  const leaveTo = (route: PostOnboardingRoute) => {
+    setNextAuthRoute(route);
+    void cancelVerification();
+  };
 
   const submit = async (value: string) => {
     if (value.length !== OTP_LENGTH || isVerifying) return;
@@ -47,8 +55,9 @@ export function VerifyEmailScreen() {
             isLoading={isVerifying}
             isDisabled={code.length !== OTP_LENGTH}
           />
-          <View style={styles.center}>
-            <AppTextButton label="Use a different email" tone="secondary" onPress={() => void cancelVerification()} />
+          <View style={styles.links}>
+            <AppTextButton label="Use a different email" tone="secondary" onPress={() => leaveTo('/sign-up')} />
+            <AppTextButton label="Already verified? Sign in" tone="secondary" onPress={() => leaveTo('/sign-in')} />
           </View>
         </>
       }
@@ -87,5 +96,5 @@ export function VerifyEmailScreen() {
 
 const styles = StyleSheet.create({
   group: { gap: SPACING.lg },
-  center: { alignItems: 'center' },
+  links: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' },
 });
