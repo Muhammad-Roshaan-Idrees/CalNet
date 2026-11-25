@@ -1,34 +1,6 @@
 import { z } from 'zod';
 
-import { getAgeInYears } from '@/features/nutrition/lib/nutrition-targets';
-
-const MINIMUM_AGE = 13;
-const MAXIMUM_AGE = 100;
-
-/** Raw text values from the setup form; numbers are parsed and range-checked here. */
-export const aboutYouSchema = z
-  .object({
-    sex: z.enum(['female', 'male'], { error: 'Choose one — it changes how we calculate your energy needs.' }),
-    birthDay: z.string().regex(/^\d{1,2}$/, 'Enter a day.'),
-    birthMonth: z.string().regex(/^\d{1,2}$/, 'Enter a month.'),
-    birthYear: z.string().regex(/^\d{4}$/, 'Enter a 4-digit year.'),
-  })
-  .superRefine((values, context) => {
-    const dateOfBirth = toIsoDate(values.birthYear, values.birthMonth, values.birthDay);
-    if (!dateOfBirth) {
-      context.addIssue({ code: 'custom', path: ['birthDay'], message: 'That date doesn’t exist.' });
-      return;
-    }
-    const age = getAgeInYears(dateOfBirth);
-    if (age < MINIMUM_AGE || age > MAXIMUM_AGE) {
-      context.addIssue({
-        code: 'custom',
-        path: ['birthDay'],
-        message: `CalNet is for people aged ${MINIMUM_AGE}–${MAXIMUM_AGE}.`,
-      });
-    }
-  });
-
+/** Height and weight as typed (text), parsed and range-checked here. Metric values. */
 export const bodySchema = z.object({
   heightCm: z
     .string()
@@ -40,19 +12,24 @@ export const bodySchema = z.object({
     .refine((value) => isNumberInRange(value, 30, 300), 'Enter a weight between 30 and 300 kg.'),
 });
 
-/** Returns YYYY-MM-DD, or null if the parts don't form a real calendar date. */
-export function toIsoDate(year: string, month: string, day: string): string | null {
-  const yearNumber = Number(year);
-  const monthNumber = Number(month);
-  const dayNumber = Number(day);
-  const date = new Date(yearNumber, monthNumber - 1, dayNumber);
-  const isRealDate =
-    date.getFullYear() === yearNumber && date.getMonth() === monthNumber - 1 && date.getDate() === dayNumber;
-  if (!isRealDate) return null;
-  return `${year.padStart(4, '0')}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+/** Personal details form (FR-UA-01): name and country required, the rest optional. */
+export const personalDetailsSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter your full name.').max(80, 'Use 80 characters or fewer.'),
+  phone: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || /^\+?[\d\s()-]{7,20}$/.test(value), 'Enter a valid phone number, like +92 300 1234567.'),
+  country: z.string().trim().min(1, 'Choose your country.'),
+  city: z.string().trim().max(60, 'Use 60 characters or fewer.'),
+});
+
+export type PersonalDetailsValues = z.infer<typeof personalDetailsSchema>;
+
+export function parseDecimal(value: string): number {
+  return Number(value.replace(',', '.'));
 }
 
 function isNumberInRange(value: string, minimum: number, maximum: number): boolean {
-  const parsed = Number(value.replace(',', '.'));
+  const parsed = parseDecimal(value);
   return Number.isFinite(parsed) && parsed >= minimum && parsed <= maximum;
 }

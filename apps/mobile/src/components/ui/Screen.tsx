@@ -11,7 +11,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { SCREEN_GUTTER, SPACING } from '@/theme';
+import { SCREEN_GUTTER, SPACING, TAB_BAR_HEIGHT } from '@/theme';
 
 type ScreenProps = {
   children: ReactNode;
@@ -28,7 +28,6 @@ type ScreenProps = {
   contentStyle?: StyleProp<ViewStyle>;
 };
 
-const TAB_BAR_CLEARANCE = 96;
 
 export function Screen({
   children,
@@ -41,7 +40,12 @@ export function Screen({
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const topPadding = hasNativeHeader ? SPACING.lg : insets.top + SPACING.sm;
-  const bottomPadding = footer ? SPACING.xl : isTabRoot ? TAB_BAR_CLEARANCE : insets.bottom + SPACING.xl;
+  // Tab roots clear the floating tab bar (see PillTabBar).
+  const bottomPadding = footer
+    ? SPACING.xl
+    : isTabRoot
+      ? TAB_BAR_HEIGHT + Math.max(insets.bottom, SPACING.md) + SPACING.xl
+      : insets.bottom + SPACING.xl;
 
   const content = isScrollable ? (
     <ScrollView

@@ -2,7 +2,7 @@ import type { Account } from '@/features/auth/auth-types';
 import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
 import type { ProfileRow } from '@/lib/supabase/database.types';
 
-import type { UserProfile } from '../profile-types';
+import { GENDER_OPTIONS, type Gender, type PersonalDetails, type UserProfile } from '../profile-types';
 
 /** Builds the app's account from a `profiles` row. Incomplete setups have a null profile. */
 export function toAccount(row: ProfileRow, email: string, fallbackName = ''): Account {
@@ -10,9 +10,50 @@ export function toAccount(row: ProfileRow, email: string, fallbackName = ''): Ac
     id: row.id,
     email,
     fullName: row.full_name || fallbackName,
+    details: toDetails(row),
     profile: toUserProfile(row),
     targets: toTargets(row),
+    targetsSource: row.targets_source === 'custom' ? 'custom' : 'recommended',
+    createdAt: row.created_at ?? null,
   };
+}
+
+export function emptyDetails(): PersonalDetails {
+  return { gender: null, phone: null, country: null, city: null, avatarUrl: null };
+}
+
+/** A brand-new account before anything has loaded from the server. */
+export function blankAccount(id: string, email: string, fullName = ''): Account {
+  return {
+    id,
+    email,
+    fullName,
+    details: emptyDetails(),
+    profile: null,
+    targets: null,
+    targetsSource: 'recommended',
+    createdAt: null,
+  };
+}
+
+function toDetails(row: ProfileRow): PersonalDetails {
+  return {
+    gender: toGender(row.gender),
+    phone: row.phone ?? null,
+    country: row.country ?? null,
+    city: row.city ?? null,
+    avatarUrl: row.avatar_url ?? null,
+  };
+}
+
+/** Older rows may hold free-text gender values; anything unknown is treated as unset. */
+function toGender(value: string | null | undefined): Gender | null {
+  if (!value) return null;
+  const normalized = value.trim().toLowerCase().replace(/[\s_-]/g, '');
+  const match = GENDER_OPTIONS.find((option) => option.value.toLowerCase() === normalized);
+  if (match) return match.value;
+  if (normalized === 'prefernottosay') return 'preferNotToSay';
+  return null;
 }
 
 function toUserProfile(row: ProfileRow): UserProfile | null {
@@ -47,28 +88,15 @@ function toTargets(row: ProfileRow): NutritionTargets | null {
     return null;
   }
   return {
-    calories: row.calorie_target,
-    proteinGrams: row.protein_target_g,
-    carbsGrams: row.carbs_target_g,
-    fatGrams: row.fat_target_g,
+    calories: Number(row.calorie_target),
+    proteinGrams: Number(row.protein_target_g),
+    carbsGrams: Number(row.carbs_target_g),
+    fatGrams: Number(row.fat_target_g),
   };
 }
 
-/** Columns written when profile setup finishes. */
-export function toProfileSetupUpdate(profile: UserProfile, targets: NutritionTargets, completedAt: string) {
-  return {
-    date_of_birth: profile.dateOfBirth,
-    sex: profile.sex,
-    height_cm: profile.heightCm,
-    weight_kg: profile.weightKg,
-    activity_level: profile.activityLevel,
-    goal: profile.goal,
-    ...toTargetsUpdate(targets),
-    setup_completed_at: completedAt,
-  } satisfies Partial<ProfileRow>;
-}
-
-export function toTargetsUpdate(targets: NutritionTargets) {
+/** Database columns for a set of targets, rounded to whole numbers. */
+export function toTargetsColumns(targets: NutritionTargets) {
   return {
     calorie_target: Math.round(targets.calories),
     protein_target_g: Math.round(targets.proteinGrams),
@@ -80,4 +108,51 @@ export function toTargetsUpdate(targets: NutritionTargets) {
 /** The account is usable once both the profile and its targets exist. */
 export function isSetupComplete(account: Account | null): boolean {
   return Boolean(account?.profile && account.targets);
+}
+
+/** What a profile edit may change, in app terms. */
+export type AccountChanges = {
+  fullName?: string;
+  details?: Partial<PersonalDetails>;
+  profile?: Partial<UserProfile>;
+  targets?: NutritionTargets;
+  targetsSource?: Account['targetsSource'];
+  bmrKcal?: number;
+  maintenanceKcal?: number;
+};
+
+/** Applies an edit to the local account, exactly as the server will once it syncs. */
+export function applyAccountChanges(account: Account, changes: AccountChanges): Account {
+  return {
+    ...account,
+    fullName: changes.fullName ?? account.fullName,
+    details: { ...account.details, ...changes.details },
+    profile: account.profile && changes.profile ? { ...account.profile, ...changes.profile } : account.profile,
+    targets: changes.targets ?? account.targets,
+    targetsSource: changes.targetsSource ?? account.targetsSource,
+  };
+}
+
+/** The `update_my_profile` payload: only keys that changed, in database column names. */
+export function toProfileColumns(changes: AccountChanges): Record<string, unknown> {
+  const columns: Record<string, unknown> = {};
+  if (changes.fullName !== undefined) columns.full_name = changes.fullName.trim();
+  const details = changes.details ?? {};
+  if ('gender' in details) columns.gender = details.gender ?? '';
+  if ('phone' in details) columns.phone = details.phone ?? '';
+  if ('country' in details) columns.country = details.country ?? '';
+  if ('city' in details) columns.city = details.city ?? '';
+  if ('avatarUrl' in details) columns.avatar_url = details.avatarUrl ?? '';
+  const profile = changes.profile ?? {};
+  if (profile.dateOfBirth !== undefined) columns.date_of_birth = profile.dateOfBirth;
+  if (profile.sex !== undefined) columns.sex = profile.sex;
+  if (profile.heightCm !== undefined) columns.height_cm = profile.heightCm;
+  if (profile.weightKg !== undefined) columns.weight_kg = profile.weightKg;
+  if (profile.activityLevel !== undefined) columns.activity_level = profile.activityLevel;
+  if (profile.goal !== undefined) columns.goal = profile.goal;
+  if (changes.targets) Object.assign(columns, toTargetsColumns(changes.targets));
+  if (changes.targetsSource) columns.targets_source = changes.targetsSource;
+  if (changes.bmrKcal !== undefined) columns.bmr_kcal = Math.round(changes.bmrKcal);
+  if (changes.maintenanceKcal !== undefined) columns.maintenance_kcal = Math.round(changes.maintenanceKcal);
+  return columns;
 }

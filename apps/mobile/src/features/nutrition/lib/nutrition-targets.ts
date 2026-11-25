@@ -66,3 +66,24 @@ export function calculateSuggestedTargets(profile: UserProfile): NutritionTarget
 function roundTo(value: number, step: number): number {
   return Math.round(value / step) * step;
 }
+
+/** Identifies the formula set stored with each profile, so targets can be recalculated later. */
+export const FORMULA_VERSION = 'mifflin-st-jeor-v1';
+
+export type NutritionPlan = {
+  /** Energy used at complete rest (kcal/day). */
+  bmrKcal: number;
+  /** Energy used with the chosen activity level (kcal/day). */
+  maintenanceKcal: number;
+  /** Daily targets adjusted for the goal. */
+  targets: NutritionTargets;
+};
+
+/** Everything the app recommends for a profile, rounded the way it is stored. */
+export function calculatePlan(profile: UserProfile): NutritionPlan {
+  return {
+    bmrKcal: Math.round(calculateBmr(profile)),
+    maintenanceKcal: Math.round(calculateMaintenanceCalories(profile)),
+    targets: calculateSuggestedTargets(profile),
+  };
+}

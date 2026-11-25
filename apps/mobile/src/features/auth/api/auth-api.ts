@@ -145,17 +145,22 @@ export async function setNewPassword(password: string): Promise<void> {
 // Signed-in account security (FR-09, FR-10, FR-11)
 // ---------------------------------------------------------------------------------------
 
-export async function changePassword(email: string, currentPassword: string, newPassword: string): Promise<void> {
+/** Re-checks the signed-in user's password before a sensitive action. */
+export async function confirmPassword(email: string, password: string): Promise<void> {
   assertConfigured();
-  // Confirm the current password first; Supabase would otherwise accept any signed-in change.
-  const { error: verifyError } = await supabase.auth.signInWithPassword({ email: normalizeEmail(email), password: currentPassword });
-  if (verifyError) {
-    const authError = toAuthError(verifyError);
+  const { error } = await supabase.auth.signInWithPassword({ email: normalizeEmail(email), password });
+  if (error) {
+    const authError = toAuthError(error);
     if (authError.code === 'invalid-credentials') {
       throw new AuthError(AUTH_MESSAGES['wrong-current-password'], 'wrong-current-password');
     }
     throw authError;
   }
+}
+
+export async function changePassword(email: string, currentPassword: string, newPassword: string): Promise<void> {
+  // Confirm the current password first; Supabase would otherwise accept any signed-in change.
+  await confirmPassword(email, currentPassword);
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   if (error) throw toAuthError(error);
   await supabase.auth.signOut({ scope: 'others' });

@@ -27,6 +27,10 @@ export default function AppLayout() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="security" options={{ title: 'Password & security' }} />
+        <Stack.Screen name="account/details" options={{ title: 'Personal details' }} />
+        <Stack.Screen name="account/body" options={{ title: 'Body & goals' }} />
+        <Stack.Screen name="account/preferences" options={{ title: 'Preferences' }} />
+        <Stack.Screen name="account/delete" options={{ title: 'Delete account' }} />
       </Stack>
     </NutritionStoreProvider>
   );
