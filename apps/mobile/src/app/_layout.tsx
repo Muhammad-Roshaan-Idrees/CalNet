@@ -7,6 +7,8 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { SessionProvider, useSession } from '@/features/auth/providers/session-provider';
 import { OnboardingProvider, useOnboarding } from '@/features/onboarding/providers/onboarding-provider';
+import { PreferencesProvider } from '@/features/preferences/providers/preferences-provider';
+import { SyncProvider } from '@/features/sync/providers/sync-provider';
 import { AnimatedSplash } from '@/features/splash/components/AnimatedSplash';
 import { useStartupTasks } from '@/hooks/use-startup-tasks';
 import { ThemeProvider, useAppTheme } from '@/theme';
@@ -19,9 +21,13 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <ThemeProvider>
         <SessionProvider>
-          <OnboardingProvider>
-            <RootNavigator />
-          </OnboardingProvider>
+          <SyncProvider>
+            <PreferencesProvider>
+              <OnboardingProvider>
+                <RootNavigator />
+              </OnboardingProvider>
+            </PreferencesProvider>
+          </SyncProvider>
         </SessionProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

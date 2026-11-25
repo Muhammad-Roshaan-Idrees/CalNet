@@ -18,3 +18,6 @@ export const TOUCH_TARGET = {
   minimum: 44,
   primary: 52,
 } as const;
+
+/** Height of the floating tab bar; tab screens leave this much room at the bottom. */
+export const TAB_BAR_HEIGHT = 64;

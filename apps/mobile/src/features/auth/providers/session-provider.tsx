@@ -3,8 +3,10 @@ import { isAuthRetryableFetchError, type Session, type User } from '@supabase/su
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
-import { clearCachedAccount, loadAccount, readCachedAccount, saveProfileSetup, saveTargets } from '@/features/profile/api/profile-api';
+import * as profileApi from '@/features/profile/api/profile-api';
+import { blankAccount, type AccountChanges } from '@/features/profile/lib/profile-mapper';
 import type { UserProfile } from '@/features/profile/profile-types';
+import type { CommitResult } from '@/lib/offline/sync-engine';
 import { AUTH_STORAGE_KEY, supabase } from '@/lib/supabase/client';
 
 import * as authApi from '../api/auth-api';
@@ -36,9 +38,21 @@ type SessionContextValue = {
   finishPasswordRecovery: () => void;
   cancelPasswordReset: () => Promise<void>;
 
-  completeProfile: (profile: UserProfile, targets: NutritionTargets) => Promise<void>;
-  updateTargets: (targets: NutritionTargets) => Promise<void>;
+  /** Saves setup with the recommended plan. Works offline (queued). */
+  completeProfile: (profile: UserProfile) => Promise<CommitResult>;
+  /** Any profile edit; body or goal changes also refresh recommended targets. */
+  updateAccount: (changes: AccountChanges) => Promise<CommitResult>;
+  /** Hand-set targets (Body & goals → Customize). */
+  setCustomTargets: (targets: NutritionTargets) => Promise<CommitResult>;
+  /** Back to the targets recommended for the current profile. */
+  useRecommendedTargets: () => Promise<CommitResult>;
+  /** Profile photo from a local file, or null to remove it. */
+  setAvatar: (localUri: string | null, mimeType?: string) => Promise<CommitResult>;
+  /** Re-reads the account from the server (after queued changes have synced). */
+  refreshAccount: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  /** Confirms the password, then permanently deletes the account (online only). */
+  deleteAccount: (password: string) => Promise<void>;
 
   signOut: () => Promise<void>;
   signOutEverywhere: () => Promise<void>;
@@ -79,12 +93,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     adoptedUserId.current = nextUser.id;
 
-    const cached = await readCachedAccount(nextUser.id);
+    const cached = await profileApi.readCachedAccount(nextUser.id);
     if (cached) {
       setUser(nextUser);
       setAccount(cached);
       // Refresh quietly; offline this simply keeps the cached copy.
-      loadAccount(nextUser)
+      profileApi
+        .loadAccount(nextUser)
         .then((fresh) => {
           if (adoptedUserId.current === nextUser.id) setAccount(fresh);
         })
@@ -94,10 +109,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
     let loaded: Account;
     try {
-      loaded = await loadAccount(nextUser);
+      loaded = await profileApi.loadAccount(nextUser);
     } catch {
       // No network and nothing cached: start from the basics; setup fills in the rest.
-      loaded = { id: nextUser.id, email: nextUser.email ?? '', fullName: '', profile: null, targets: null };
+      loaded = blankAccount(nextUser.id, nextUser.email ?? '');
     }
     if (adoptedUserId.current !== nextUser.id) return;
     setUser(nextUser);
@@ -207,26 +222,62 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await adoptUser(null);
       },
 
-      completeProfile: async (profile, targets) => {
-        setAccount(await saveProfileSetup(requireAccount(), profile, targets));
+      completeProfile: async (profile) => {
+        const result = await profileApi.completeSetup(requireAccount(), profile);
+        setAccount(result.account);
+        return result.commit;
       },
-      updateTargets: async (targets) => {
-        setAccount(await saveTargets(requireAccount(), targets));
+      updateAccount: async (changes) => {
+        const current = requireAccount();
+        const result = await profileApi.updateAccount(current, profileApi.withRecommendedTargets(current, changes));
+        setAccount(result.account);
+        return result.commit;
+      },
+      setCustomTargets: async (targets) => {
+        const result = await profileApi.updateAccount(requireAccount(), { targets, targetsSource: 'custom' });
+        setAccount(result.account);
+        return result.commit;
+      },
+      useRecommendedTargets: async () => {
+        const current = requireAccount();
+        const result = await profileApi.updateAccount(
+          current,
+          profileApi.withRecommendedTargets({ ...current, targetsSource: 'recommended' }, { targetsSource: 'recommended' }),
+        );
+        setAccount(result.account);
+        return result.commit;
+      },
+      setAvatar: async (localUri, mimeType) => {
+        const result = await profileApi.setAvatar(requireAccount(), localUri, mimeType);
+        setAccount(result.account);
+        return result.commit;
+      },
+      refreshAccount: async () => {
+        if (!user) return;
+        const fresh = await profileApi.loadAccount(user).catch(() => null);
+        if (fresh && adoptedUserId.current === user.id) setAccount(fresh);
       },
       changePassword: async (currentPassword, newPassword) => {
         await authApi.changePassword(requireAccount().email, currentPassword, newPassword);
+      },
+      deleteAccount: async (password) => {
+        const current = requireAccount();
+        await authApi.confirmPassword(current.email, password);
+        await profileApi.deleteAccount(current);
+        await authApi.signOut('local').catch(() => undefined);
+        await adoptUser(null);
       },
 
       signOut: async () => {
         const userId = user?.id;
         await authApi.signOut('local');
-        if (userId) await clearCachedAccount(userId);
+        if (userId) await profileApi.clearCachedAccount(userId);
         await adoptUser(null);
       },
       signOutEverywhere: async () => {
         const userId = user?.id;
         await authApi.signOut('global');
-        if (userId) await clearCachedAccount(userId);
+        if (userId) await profileApi.clearCachedAccount(userId);
         await adoptUser(null);
       },
     };

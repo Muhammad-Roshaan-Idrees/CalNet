@@ -19,3 +19,4 @@ export { Screen } from './Screen';
 export { SectionHeader } from './SectionHeader';
 export { OfflineNotice } from './OfflineNotice';
 export { Reveal } from './Reveal';
+export { WHEEL_ITEM_HEIGHT, WheelPicker, type WheelItem } from './WheelPicker';
