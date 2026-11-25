@@ -15,6 +15,8 @@ type OnboardingContextValue = {
   nextAuthRoute: PostOnboardingRoute;
   /** Marks onboarding as done (Skip, Get started or Sign in). */
   completeOnboarding: (next: PostOnboardingRoute) => Promise<void>;
+  /** Which signed-out screen opens next time the auth screens appear. */
+  setNextAuthRoute: (next: PostOnboardingRoute) => void;
 };
 
 const OnboardingContext = createContext<OnboardingContextValue | null>(null);
@@ -44,6 +46,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
         setStatus('seen');
         await saveHasSeenOnboarding();
       },
+      setNextAuthRoute,
     }),
     [status, nextAuthRoute],
   );
