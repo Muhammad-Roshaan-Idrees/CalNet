@@ -1,5 +1,5 @@
 import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
-import type { UserProfile } from '@/features/profile/profile-types';
+import type { PersonalDetails, TargetsSource, UserProfile } from '@/features/profile/profile-types';
 
 /**
  * Drives which route group is reachable (see `src/app/_layout.tsx`):
@@ -13,9 +13,14 @@ export type Account = {
   id: string;
   email: string;
   fullName: string;
+  details: PersonalDetails;
   /** Null until profile setup is finished. */
   profile: UserProfile | null;
   targets: NutritionTargets | null;
+  /** Recommended from the profile, or set by hand in Body & goals. */
+  targetsSource: TargetsSource;
+  /** When the account was created (ISO), if known. */
+  createdAt: string | null;
 };
 
 export type AuthErrorCode =

@@ -4,6 +4,27 @@ export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'ver
 
 export type WeightGoal = 'lose' | 'maintain' | 'gain';
 
+/** Optional, for the profile only (FR-UA-01.5). Calorie maths uses `BiologicalSex`. */
+export type Gender = 'female' | 'male' | 'nonBinary' | 'preferNotToSay';
+
+export const GENDER_OPTIONS: readonly { value: Gender; label: string }[] = [
+  { value: 'female', label: 'Female' },
+  { value: 'male', label: 'Male' },
+  { value: 'nonBinary', label: 'Non-binary' },
+  { value: 'preferNotToSay', label: 'Prefer not to say' },
+];
+
+/** Contact and identity details shown on the profile (FR-UA-01). */
+export type PersonalDetails = {
+  gender: Gender | null;
+  phone: string | null;
+  country: string | null;
+  city: string | null;
+  avatarUrl: string | null;
+};
+
+export type TargetsSource = 'recommended' | 'custom';
+
 export type UserProfile = {
   /** ISO date, YYYY-MM-DD. */
   dateOfBirth: string;

@@ -41,7 +41,9 @@ Supabase's built-in email server sends only a few emails per hour and is meant f
 
 3. `supabase/migrations/0003_align_existing_profiles.sql`: upgrades a `profiles` table that existed before 0001 (keeps its data) and fixes the sign-up trigger. Fixes **"Database error saving new user"**.
 
-All three are safe to run again.
+4. `supabase/migrations/0004_profile_setup_history_and_account.sql`: profile setup and edit functions, weight/height history, profile photos (storage bucket), preferences sync and account deletion. **Required for profile setup to save.**
+
+All four are safe to run again.
 
 ## 3. Run on your phone (Expo Go)
 
