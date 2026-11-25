@@ -6,8 +6,8 @@ import { useAppTheme } from '@/hooks/use-app-theme';
 import { formatMinutesSeconds, useCountdown } from '@/hooks/use-countdown';
 import { RADIUS, SPACING } from '@/theme';
 
-import { sendVerificationEmail, VERIFICATION_LINK_LIFETIME_MS } from '../auth-api';
-import { useSession } from '../session-context';
+import { sendVerificationEmail, VERIFICATION_LINK_LIFETIME_MS } from '../api/auth-api';
+import { useSession } from '../providers/session-provider';
 
 const RESEND_COOLDOWN_MS = 60 * 1000;
 

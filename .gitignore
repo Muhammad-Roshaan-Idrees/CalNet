@@ -1,0 +1,9 @@
+# Root-level ignores. Each app keeps its own .gitignore for build output.
+node_modules/
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+*.log
+.claude/settings.local.json

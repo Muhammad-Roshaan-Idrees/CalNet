@@ -1,56 +1,53 @@
-# Welcome to your Expo app 👋
+# CalNet Mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+The CalNet user app (Expo + React Native + Expo Router). Users sign up, set their profile, get calorie and macro targets, log food and track workouts.
 
-## Get started
+> **Status:** onboarding, auth and profile setup screens are built. The Today, Nutrition, Fitness and Profile tabs are placeholders. Data runs on **in-memory mocks**; each feature's `api/` folder is the only code that changes when Supabase is connected.
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Getting started
 
 ```bash
-npm run reset-project
+cp .env.example .env   # fill in the Supabase values (not read yet: the app still uses mocks)
+npm install
+npm start              # then press a (Android), i (iOS) or w (web)
+npm run lint
+npm run typecheck
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Demo sign-in: `demo@calnet.app` (password in `src/features/auth/data/mock-users.ts`).
 
-### Other setup steps
+## Folder structure
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```
+assets/images/            app-icon/, brand/, onboarding/
+src/
+  app/                    Expo Router routes ONLY (thin files that render a feature screen)
+    (auth)/               signed-out screens: welcome, onboarding, sign-in, sign-up, password reset
+    (app)/(tabs)/         signed-in tabs: Today, Nutrition, Fitness, Profile
+    verify-email.tsx, profile-setup.tsx, _layout.tsx (route guards)
+  components/
+    ui/                   shared design-system components (AppButton, AppInput, Screen…)
+    brand/                logo
+  features/<feature>/     everything one feature owns:
+    api/                  data access (mock today, Supabase later)
+    components/           feature-only components
+    data/                 static seed and mock data
+    lib/                  pure logic and helpers (math, storage, formatting)
+    providers/            React context providers and stores
+    screens/              full screens rendered by routes in src/app
+    <feature>-types.ts    types
+    <feature>-schema.ts   zod validation schemas
+  hooks/                  shared hooks
+  lib/                    shared helpers (dates, validation, mock network)
+  theme/                  colors, spacing, typography, motion tokens
+```
 
-## Learn more
+Features: `auth`, `onboarding`, `profile`, `nutrition`, `fitness`, `splash`, `app-shell`.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Rules
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- Routes in `src/app/` stay thin; screen code lives in `features/<feature>/screens/`.
+- New screens should read data through `api/`, not from `data/` directly. (The nutrition provider and the signed-in layout still read seed data directly; those reads move to `api/` when Supabase is connected.)
+- A feature may import another feature's public files (types, lib, providers), but never its `screens/`.
+- Components are PascalCase files; everything else is kebab-case.
+- See [AGENTS.md](AGENTS.md) for Expo-specific rules (always `npx expo install` for packages).

@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { FONT_FAMILY, SPACING } from '@/theme';
 
-import type { OnboardingSlide } from '../onboarding-slides';
+import type { OnboardingSlide } from '../data/onboarding-slides';
 import type { OnboardingPalette } from '../onboarding-tokens';
 
 type OnboardingSlideViewProps = {

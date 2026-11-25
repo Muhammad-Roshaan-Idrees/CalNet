@@ -13,9 +13,9 @@ import {
   ProgressBar,
   Screen,
 } from '@/components/ui';
-import { useSession } from '@/features/auth/session-context';
+import { useSession } from '@/features/auth/providers/session-provider';
 import { TargetsEditor } from '@/features/nutrition/components/TargetsEditor';
-import { calculateBmr, calculateMaintenanceCalories, calculateSuggestedTargets } from '@/features/nutrition/nutrition-targets';
+import { calculateBmr, calculateMaintenanceCalories, calculateSuggestedTargets } from '@/features/nutrition/lib/nutrition-targets';
 import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
 import { getFieldErrors, hasErrors } from '@/lib/validation';
 import { SPACING } from '@/theme';

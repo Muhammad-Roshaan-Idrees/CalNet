@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppButton, AppText, EmptyState, Screen } from '@/components/ui';
 import type { IconName } from '@/components/ui';
-import { useSession } from '@/features/auth/session-context';
+import { useSession } from '@/features/auth/providers/session-provider';
 import { SPACING } from '@/theme';
 
 type TabPlaceholderScreenProps = {

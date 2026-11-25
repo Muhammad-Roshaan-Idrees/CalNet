@@ -4,7 +4,7 @@ import { AppIcon, AppText } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { RADIUS, SPACING } from '@/theme';
 
-import { getPasswordChecks, getPasswordStrength, type PasswordStrength } from '../password-strength';
+import { getPasswordChecks, getPasswordStrength, type PasswordStrength } from '../lib/password-strength';
 
 const STRENGTH_LABEL: Record<PasswordStrength, string> = {
   empty: '',
