@@ -2,46 +2,48 @@ import type { ImageContentPositionObject, ImageSource } from 'expo-image';
 
 export type OnboardingSlideId = 'nutrition' | 'fitness' | 'experts';
 
-/** A run of headline text; emphasised runs use the bold display weight. */
-export type HeadlineSegment = { text: string; isEmphasized?: boolean };
+/** A run of headline text; highlighted runs use the accent colour. */
+export type HeadlineSegment = { text: string; isHighlighted?: boolean };
 
 export type OnboardingSlide = {
   id: OnboardingSlideId;
+  /** Short section label above the headline. */
+  eyebrow: string;
+  headline: readonly HeadlineSegment[];
+  body: string;
   photo: ImageSource;
   photoDescription: string;
   /** Keeps faces in frame when the photo is cropped on short screens. */
   photoPosition: ImageContentPositionObject;
-  headline: readonly HeadlineSegment[];
-  body: string;
 };
 
-/**
- * One slide per core module (M3 Nutrition, M4 Fitness, M5 Experts). Copy and chip data
- * must only show features in the 24 Nov feature baseline.
- */
+/** One slide per core module: Nutrition, Fitness, Expert care. */
 export const ONBOARDING_SLIDES: readonly OnboardingSlide[] = [
   {
     id: 'nutrition',
+    eyebrow: 'Nutrition',
+    headline: [{ text: 'Know exactly what ' }, { text: 'fuels you.', isHighlighted: true }],
+    body: 'Log meals in seconds from everyday and Pakistani foods, and watch calories and macros track against your daily targets.',
     photo: require('@/assets/images/onboarding/onboarding-nutrition.jpg'),
-    photoDescription: 'A woman scanning her lunch bowl with her phone',
+    photoDescription: 'A woman checking her lunch bowl on her phone',
     photoPosition: { top: '35%', left: '50%' },
-    headline: [{ text: 'Track every ' }, { text: 'bite', isEmphasized: true }, { text: ', effortlessly' }],
-    body: 'Snap a photo or search, and your calories and macros update as you go.',
   },
   {
     id: 'fitness',
+    eyebrow: 'Fitness',
+    headline: [{ text: 'Train with ' }, { text: 'a plan,', isHighlighted: true }, { text: ' not a guess.' }],
+    body: 'Build your weekly routine, log every set, rep and kilo, and turn steady effort into visible progress.',
     photo: require('@/assets/images/onboarding/onboarding-fitness.jpg'),
     photoDescription: 'A man doing a dumbbell curl',
-    photoPosition: { top: '30%', left: '50%' },
-    headline: [{ text: 'Move more, see real ' }, { text: 'progress', isEmphasized: true }],
-    body: 'Build your own plans, schedule your week and log every set, rep and kilo.',
+    photoPosition: { top: '28%', left: '50%' },
   },
   {
     id: 'experts',
+    eyebrow: 'Expert care',
+    headline: [{ text: 'Real experts,', isHighlighted: true }, { text: ' whenever you need them.' }],
+    body: 'Book verified nutritionists and trainers for video consultations, then keep the conversation going in chat.',
     photo: require('@/assets/images/onboarding/onboarding-experts.jpg'),
     photoDescription: 'A doctor showing a patient results on a tablet',
     photoPosition: { top: '30%', left: '50%' },
-    headline: [{ text: 'Expert', isEmphasized: true }, { text: ' advice, on your schedule' }],
-    body: 'Book video consultations with certified dietitians, trainers and doctors.',
   },
 ];

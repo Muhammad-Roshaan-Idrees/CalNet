@@ -1,11 +1,13 @@
 /**
- * CalNet colour tokens — "Forest & Sage".
+ * CalNet colour tokens: "Deep Teal & Leaf", taken from the logo (teal cross, leaf green, lime ring).
  * Components read these through `useAppTheme()`; never hard-code hex values in a screen.
  */
 export type ColorTokens = {
   background: string;
   surface: string;
   surfaceMuted: string;
+  /** Raised surfaces that float over photos or content (sheets, overlay cards). */
+  surfaceRaised: string;
   border: string;
   borderStrong: string;
   textPrimary: string;
@@ -16,8 +18,10 @@ export type ColorTokens = {
   onPrimary: string;
   primarySoft: string;
   onPrimarySoft: string;
+  /** Leaf green: highlights, emphasis and positive data. */
   accent: string;
-  /** Fill for progress rings and bars (primary in light mode, mint in dark mode for contrast). */
+  accentSoft: string;
+  /** Fill for progress rings and bars. */
   progress: string;
   progressTrack: string;
   danger: string;
@@ -32,55 +36,59 @@ export type ColorTokens = {
 };
 
 export const LIGHT_COLORS: ColorTokens = {
-  background: '#F7F7F0',
+  background: '#F7F9F8',
   surface: '#FFFFFF',
-  surfaceMuted: '#EEF0E6',
-  border: '#E1E4D8',
-  borderStrong: '#C9CEC0',
-  textPrimary: '#14231D',
-  textSecondary: '#55645C',
-  textTertiary: '#77847C',
-  primary: '#174C3C',
-  primaryPressed: '#0F3A2D',
+  surfaceMuted: '#EEF3F1',
+  surfaceRaised: 'rgba(255, 255, 255, 0.94)',
+  border: '#E2E9E6',
+  borderStrong: '#C6D2CE',
+  textPrimary: '#0C2328',
+  textSecondary: '#4B5F63',
+  textTertiary: '#73868A',
+  primary: '#0B3B44',
+  primaryPressed: '#072B32',
   onPrimary: '#FFFFFF',
-  primarySoft: '#DDEAE1',
-  onPrimarySoft: '#174C3C',
-  accent: '#77D9AD',
-  progress: '#174C3C',
-  progressTrack: '#E3E7DC',
-  danger: '#B3261E',
-  dangerSoft: '#F9E1DE',
-  warning: '#8A5300',
-  warningSoft: '#F8EBD3',
-  success: '#2E7D5B',
-  protein: '#2F6DA3',
-  carbs: '#A8640F',
-  fat: '#A4463C',
-  scrim: 'rgba(10, 20, 16, 0.45)',
+  primarySoft: '#E1EDEB',
+  onPrimarySoft: '#0B3B44',
+  accent: '#178A4D',
+  accentSoft: '#E2F4E9',
+  progress: '#178A4D',
+  progressTrack: '#E4EBE8',
+  danger: '#BA3328',
+  dangerSoft: '#FBE7E5',
+  warning: '#955800',
+  warningSoft: '#FAEFDB',
+  success: '#178A4D',
+  protein: '#2C67A0',
+  carbs: '#A9690C',
+  fat: '#B04A3B',
+  scrim: 'rgba(6, 24, 28, 0.48)',
 };
 
 export const DARK_COLORS: ColorTokens = {
-  background: '#101A16',
-  surface: '#17241F',
-  surfaceMuted: '#1F2E28',
-  border: '#263832',
-  borderStrong: '#36493F',
-  textPrimary: '#EEF3EF',
-  textSecondary: '#A9B8AF',
-  textTertiary: '#8A9A91',
-  primary: '#A8BFA9',
-  primaryPressed: '#95AF97',
-  onPrimary: '#0E1A15',
-  primarySoft: '#23362E',
-  onPrimarySoft: '#CFE0D1',
-  accent: '#77D9AD',
-  progress: '#77D9AD',
-  progressTrack: '#263832',
-  danger: '#F2B8B5',
-  dangerSoft: '#3A2220',
-  warning: '#E9C07A',
-  warningSoft: '#3A2F1C',
-  success: '#77D9AD',
+  background: '#061417',
+  surface: '#0C1F23',
+  surfaceMuted: '#12292E',
+  surfaceRaised: 'rgba(14, 35, 40, 0.94)',
+  border: '#1B353A',
+  borderStrong: '#29464C',
+  textPrimary: '#E9F2F0',
+  textSecondary: '#A2B6B3',
+  textTertiary: '#7D9491',
+  primary: '#7FDCA6',
+  primaryPressed: '#6BC994',
+  onPrimary: '#05231A',
+  primarySoft: '#14342E',
+  onPrimarySoft: '#BFEFD3',
+  accent: '#7FDCA6',
+  accentSoft: '#14342E',
+  progress: '#7FDCA6',
+  progressTrack: '#1B353A',
+  danger: '#F2A39A',
+  dangerSoft: '#3A1D1A',
+  warning: '#E8C07B',
+  warningSoft: '#342916',
+  success: '#7FDCA6',
   protein: '#8DB8E0',
   carbs: '#E4AE6B',
   fat: '#E59A90',

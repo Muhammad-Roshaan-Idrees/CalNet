@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppIcon, AppText } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { RADIUS, SPACING } from '@/theme';
+import { FONT_FAMILY, RADIUS, SPACING } from '@/theme';
 
 import { getPasswordChecks, getPasswordStrength, type PasswordStrength } from '../lib/password-strength';
 
@@ -61,7 +61,7 @@ const styles = StyleSheet.create({
   container: { gap: SPACING.sm },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
   segment: { flex: 1, height: 4, borderRadius: RADIUS.pill },
-  label: { width: 48, textAlign: 'right', fontWeight: '700' },
+  label: { width: 48, textAlign: 'right', fontFamily: FONT_FAMILY.bodyBold },
   checks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: SPACING.md, rowGap: SPACING.xs },
   check: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
 });

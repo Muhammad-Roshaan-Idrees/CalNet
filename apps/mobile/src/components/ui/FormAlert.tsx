@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { RADIUS, SPACING } from '@/theme';
+import { FONT_FAMILY, RADIUS, SPACING } from '@/theme';
 
 import { AppIcon, ICON_SIZE } from './AppIcon';
 import { AppText } from './AppText';
@@ -42,5 +42,5 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     alignItems: 'flex-start',
   },
-  text: { flex: 1, fontWeight: '500' },
+  text: { flex: 1, fontFamily: FONT_FAMILY.bodyMedium },
 });
