@@ -1,61 +1,89 @@
-import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppButton, AppIcon, AppInput, AppText, FormAlert, Screen } from '@/components/ui';
-import { useAppTheme } from '@/hooks/use-app-theme';
-import { getFieldErrors } from '@/lib/validation';
-import { RADIUS, SPACING } from '@/theme';
+import { AppButton, AppInput, AppTextButton, FormAlert, Reveal, Screen } from '@/components/ui';
+import { useZodForm } from '@/hooks/use-zod-form';
+import { SPACING } from '@/theme';
 
-import { requestPasswordReset } from '../api/auth-api';
-import { forgotPasswordSchema } from '../auth-schema';
+import { emailOnlySchema, normalizeEmail, OTP_LENGTH } from '../auth-schema';
 import { AuthHeader } from '../components/AuthHeader';
+import { OtpInput } from '../components/OtpInput';
+import { ResendCodeButton } from '../components/ResendCodeButton';
+import { toAuthError } from '../lib/auth-errors';
+import { useSession } from '../providers/session-provider';
 
+type Step = { name: 'email' } | { name: 'code'; email: string; sentAt: number };
+
+/**
+ * Forgotten password, step 1 and 2: ask for the email, then the 6-digit code. A correct
+ * code opens "Set a new password" (step 3, its own protected screen).
+ */
 export function ForgotPasswordScreen() {
-  const router = useRouter();
-  const { colors } = useAppTheme();
-  const [email, setEmail] = useState('');
-  const [emailError, setEmailError] = useState<string | undefined>();
-  const [isSending, setIsSending] = useState(false);
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const { requestPasswordReset, verifyResetCode } = useSession();
+  const [step, setStep] = useState<Step>({ name: 'email' });
+  const form = useZodForm(emailOnlySchema, { email: '' });
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState(0);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isBusy, setBusy] = useState(false);
 
-  const handleSubmit = async () => {
-    const errors = getFieldErrors(forgotPasswordSchema, { email });
-    setEmailError(errors.email);
-    if (errors.email) return;
-
-    setIsSending(true);
-    await requestPasswordReset(email);
-    setIsSending(false);
-    setSentTo(email.trim());
+  const sendCode = async () => {
+    const values = form.validate();
+    if (!values) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const email = normalizeEmail(values.email);
+      await requestPasswordReset(email);
+      setCode('');
+      setNotice(null);
+      setStep({ name: 'code', email, sentAt: Date.now() });
+    } catch (caught) {
+      setError(toAuthError(caught).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (sentTo) {
+  const verifyCode = async (value: string) => {
+    if (step.name !== 'code' || value.length !== OTP_LENGTH || isBusy) return;
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      // On success the protected "new password" screen takes over.
+      await verifyResetCode(step.email, value);
+    } catch (caught) {
+      setError(toAuthError(caught).message);
+      setErrorKey((key) => key + 1);
+      setCode('');
+      setBusy(false);
+    }
+  };
+
+  if (step.name === 'email') {
     return (
-      <Screen
-        hasNativeHeader
-        footer={<AppButton label="Back to sign in" onPress={() => router.dismissTo('/sign-in')} />}
-      >
-        <View style={styles.sent}>
-          <View style={[styles.iconCircle, { backgroundColor: colors.primarySoft }]}>
-            <AppIcon name="mail" size={32} color={colors.onPrimarySoft} />
-          </View>
-          <AuthHeader
-            title="Check your email"
-            subtitle={`If an account exists for ${sentTo}, you’ll get a link to reset your password. It works once and expires in 15 minutes.`}
+      <Screen hasNativeHeader footer={<AppButton label="Send code" onPress={sendCode} isLoading={isBusy} />}>
+        <AuthHeader icon="lock" title="Reset password" subtitle={`We’ll email you a ${OTP_LENGTH}-digit code.`} />
+        <Reveal order={2} style={styles.group}>
+          {error ? <FormAlert message={error} /> : null}
+          <AppInput
+            label="Email"
+            value={form.values.email}
+            onChangeText={(text) => form.setField('email', text)}
+            errorMessage={form.errors.email}
+            placeholder="name@example.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="emailAddress"
+            autoFocus
+            returnKeyType="send"
+            onSubmitEditing={sendCode}
           />
-        </View>
-        {__DEV__ ? (
-          <View style={styles.demo}>
-            <FormAlert tone="info" message="Demo build: no real email is sent." />
-            <AppButton
-              label="Open the reset link"
-              variant="tonal"
-              size="medium"
-              onPress={() => router.push({ pathname: '/reset-password', params: { email: sentTo } })}
-            />
-          </View>
-        ) : null}
+        </Reveal>
       </Screen>
     );
   }
@@ -63,35 +91,60 @@ export function ForgotPasswordScreen() {
   return (
     <Screen
       hasNativeHeader
-      footer={<AppButton label="Send reset link" onPress={handleSubmit} isLoading={isSending} />}
+      footer={
+        <>
+          <AppButton
+            label="Continue"
+            onPress={() => void verifyCode(code)}
+            isLoading={isBusy}
+            isDisabled={code.length !== OTP_LENGTH}
+          />
+          <View style={styles.center}>
+            <AppTextButton
+              label="Change email"
+              tone="secondary"
+              onPress={() => {
+                setError(null);
+                setStep({ name: 'email' });
+              }}
+            />
+          </View>
+        </>
+      }
     >
-      <AuthHeader title="Reset your password" subtitle="Enter the email you signed up with and we’ll send you a reset link." />
-      <AppInput
-        label="Email"
-        value={email}
-        onChangeText={(text) => {
-          setEmail(text);
-          if (emailError) setEmailError(getFieldErrors(forgotPasswordSchema, { email: text }).email);
-        }}
-        errorMessage={emailError}
-        placeholder="name@example.com"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoComplete="email"
-        textContentType="emailAddress"
-        returnKeyType="send"
-        onSubmitEditing={handleSubmit}
-        autoFocus
+      <AuthHeader
+        key="code"
+        icon="mail"
+        title="Enter code"
+        subtitle={`If ${step.email} has an account, a code is on its way.`}
       />
-      <AppText variant="footnote" tone="secondary">
-        Signed up with Google? Use “Continue with Google” instead — there’s no CalNet password to reset.
-      </AppText>
+      <Reveal order={2} style={styles.group}>
+        <OtpInput
+          value={code}
+          onChange={(next) => {
+            setCode(next);
+            if (error) setError(null);
+          }}
+          onComplete={(value) => void verifyCode(value)}
+          errorMessage={error}
+          errorKey={errorKey}
+          isDisabled={isBusy}
+        />
+        {notice ? <FormAlert tone="success" message={notice} /> : null}
+        <ResendCodeButton
+          sentAt={step.sentAt}
+          onResend={() => requestPasswordReset(step.email)}
+          onResult={({ error: resendError, sent }) => {
+            if (resendError) setError(resendError);
+            setNotice(sent ? 'A new code is on its way.' : null);
+          }}
+        />
+      </Reveal>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  sent: { gap: SPACING.xl },
-  iconCircle: { width: 72, height: 72, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
-  demo: { gap: SPACING.sm },
+  group: { gap: SPACING.lg },
+  center: { alignItems: 'center' },
 });

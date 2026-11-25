@@ -13,10 +13,8 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { EASING } from '@/theme';
 
-/** A drag past this share of the screen width turns the page, like standard pagers. */
-const DISTANCE_THRESHOLD = 0.16;
-/** A flick faster than this (px/s) turns the page however short it was. */
-const VELOCITY_THRESHOLD = 350;
+import { resolveSwipeTarget } from './swipe-target';
+
 /** Resistance when dragging past the first or last page. */
 const EDGE_RESISTANCE = 0.3;
 /** Horizontal travel before the pan claims the touch, so taps and vertical scrolls still work. */
@@ -68,12 +66,12 @@ export function useSwipePager(pageCount: number, pageWidth: number): SwipePager 
         })
         .onEnd((event) => {
           if (pageWidth === 0) return;
-          const origin = Math.round(startProgress.get());
-          const dragged = -event.translationX / pageWidth;
-          let target = origin;
-          if (dragged > DISTANCE_THRESHOLD || -event.velocityX > VELOCITY_THRESHOLD) target = origin + 1;
-          else if (dragged < -DISTANCE_THRESHOLD || event.velocityX > VELOCITY_THRESHOLD) target = origin - 1;
-          target = Math.min(Math.max(target, 0), lastIndex);
+          const target = resolveSwipeTarget(
+            Math.round(startProgress.get()),
+            event.translationX / pageWidth,
+            event.velocityX,
+            lastIndex,
+          );
           progress.set(withSpring(target, { ...SETTLE_SPRING, velocity: -event.velocityX / pageWidth }));
         }),
     [lastIndex, pageWidth, progress, startProgress],

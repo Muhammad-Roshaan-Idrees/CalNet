@@ -43,6 +43,7 @@ function RootNavigator() {
   const isAppReady =
     isThemeReady && areFontsReady && areAssetsReady && status !== 'loading' && onboardingStatus !== 'loading';
 
+  const hasSeenOnboarding = onboardingStatus === 'seen';
   const baseTheme = isDark ? DarkTheme : DefaultTheme;
 
   return (
@@ -61,16 +62,24 @@ function RootNavigator() {
     >
       <StatusBar style={isDark ? 'light' : 'dark'} />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-        <Stack.Protected guard={status === 'ready'}>
+        {/* Onboarding comes first; everything else opens once it is done (or skipped). */}
+        <Stack.Protected guard={!hasSeenOnboarding}>
+          <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={hasSeenOnboarding && status === 'ready'}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>
-        <Stack.Protected guard={status === 'signedOut'}>
+        {/* 'loading' also opens the auth group (under the splash) so the navigator always has a route. */}
+        <Stack.Protected guard={hasSeenOnboarding && (status === 'signedOut' || status === 'loading')}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
-        <Stack.Protected guard={status === 'unverified'}>
+        <Stack.Protected guard={hasSeenOnboarding && status === 'unverified'}>
           <Stack.Screen name="verify-email" />
         </Stack.Protected>
-        <Stack.Protected guard={status === 'needsProfile'}>
+        <Stack.Protected guard={hasSeenOnboarding && status === 'passwordRecovery'}>
+          <Stack.Screen name="reset-password" />
+        </Stack.Protected>
+        <Stack.Protected guard={hasSeenOnboarding && status === 'needsProfile'}>
           <Stack.Screen name="profile-setup" />
         </Stack.Protected>
       </Stack>

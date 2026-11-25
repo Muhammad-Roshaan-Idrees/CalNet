@@ -18,6 +18,7 @@ export function AppTextButton({ label, onPress, tone = 'brand', isDisabled = fal
       onPress={onPress}
       disabled={isDisabled}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: isDisabled }}
       hitSlop={8}
       style={({ pressed }) => [styles.base, { opacity: isDisabled ? 0.45 : pressed ? 0.6 : 1 }]}
