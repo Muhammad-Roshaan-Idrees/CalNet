@@ -9,10 +9,12 @@ type AppCardProps = {
   onPress?: () => void;
   accessibilityLabel?: string;
   tone?: 'surface' | 'brand' | 'muted';
+  /** For a card holding ListRows: a slim inset, since each row already has its own padding. */
+  isList?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export function AppCard({ children, onPress, accessibilityLabel, tone = 'surface', style }: AppCardProps) {
+export function AppCard({ children, onPress, accessibilityLabel, tone = 'surface', isList = false, style }: AppCardProps) {
   const { colors } = useAppTheme();
   const toneStyle = {
     surface: { backgroundColor: colors.surface, borderColor: colors.border },
@@ -21,7 +23,7 @@ export function AppCard({ children, onPress, accessibilityLabel, tone = 'surface
   }[tone];
 
   if (!onPress) {
-    return <View style={[styles.card, toneStyle, style]}>{children}</View>;
+    return <View style={[styles.card, isList && styles.list, toneStyle, style]}>{children}</View>;
   }
 
   return (
@@ -29,7 +31,7 @@ export function AppCard({ children, onPress, accessibilityLabel, tone = 'surface
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.card, toneStyle, { opacity: pressed ? 0.85 : 1 }, style]}
+      style={({ pressed }) => [styles.card, isList && styles.list, toneStyle, { opacity: pressed ? 0.85 : 1 }, style]}
     >
       {children}
     </Pressable>
@@ -42,4 +44,5 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: SPACING.lg,
   },
+  list: { padding: SPACING.xs },
 });
