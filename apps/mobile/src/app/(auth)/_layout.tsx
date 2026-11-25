@@ -2,7 +2,7 @@ import { Stack } from 'expo-router';
 
 import { useAppTheme } from '@/hooks/use-app-theme';
 
-export const unstable_settings = { anchor: 'welcome' };
+export const unstable_settings = { anchor: 'sign-in' };
 
 export default function AuthLayout() {
   const { colors } = useAppTheme();
@@ -17,7 +17,7 @@ export default function AuthLayout() {
         contentStyle: { backgroundColor: colors.background },
       }}
     >
-      <Stack.Screen name="welcome" options={{ headerShown: false }} />
+      <Stack.Screen name="onboarding" options={{ headerShown: false, animation: 'fade' }} />
     </Stack>
   );
 }
