@@ -8,7 +8,7 @@ import PhoneFrame from '../phone/PhoneFrame.astro';
 const POINTS = ['Free to use', 'Works offline', 'Pakistani foods included'];
 ---
 
-<section class="relative overflow-hidden pt-28 pb-20 sm:pt-36 lg:pb-28">
+<section class="relative overflow-hidden pt-24 pb-16 sm:pt-36 sm:pb-20 lg:pb-28">
   <!-- A quiet wash of brand colour behind the phone. -->
   <div
     aria-hidden="true"
@@ -21,8 +21,9 @@ const POINTS = ['Free to use', 'Works offline', 'Pakistani foods included'];
   >
   </div>
 
-  <div class="container-page relative grid items-center gap-16 lg:grid-cols-[1.08fr_0.92fr]">
-    <div>
+  <div class="container-page relative grid items-center gap-14 lg:grid-cols-[1.08fr_0.92fr] lg:gap-16">
+    <!-- Centred on phones and tablets, left-aligned beside the phone on large screens. -->
+    <div class="flex flex-col items-center text-center lg:items-start lg:text-left">
       <p data-reveal class="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[0.8125rem] font-semibold text-ink-2 ring-1 ring-line">
         <span class="size-1.5 rounded-full bg-leaf-bright"></span>
         Nutrition · Fitness · Expert care
@@ -30,19 +31,23 @@ const POINTS = ['Free to use', 'Works offline', 'Pakistani foods included'];
       <h1
         data-reveal
         style="--reveal-delay:60ms"
-        class="mt-6 text-[2.6rem] leading-[1.05] font-extrabold text-ink sm:text-[3.6rem] lg:text-[4.1rem]"
+        class="mt-5 text-[2.35rem] leading-[1.06] font-extrabold text-ink sm:mt-6 sm:text-[3.6rem] lg:text-[4.1rem]"
       >
         Know what to eat. <span class="text-leaf">Train with a plan.</span>
       </h1>
-      <p data-reveal style="--reveal-delay:120ms" class="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
+      <p data-reveal style="--reveal-delay:120ms" class="mt-5 max-w-xl text-[1.0625rem] leading-relaxed text-ink-2 sm:mt-6 sm:text-lg">
         CalNet works out your daily calories and macros from your body and goals, then helps you log meals and
         workouts in seconds, online or off.
       </p>
-      <div data-reveal style="--reveal-delay:180ms" class="mt-9 flex flex-wrap items-center gap-3">
+      <div
+        data-reveal
+        style="--reveal-delay:180ms"
+        class="mt-8 flex w-full max-w-sm flex-col gap-3 sm:mt-9 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:justify-center lg:justify-start"
+      >
         <DownloadButtons />
         <Button href="#how-it-works" variant="ghost" icon="arrowRight">How it works</Button>
       </div>
-      <ul data-reveal style="--reveal-delay:240ms" class="mt-10 flex flex-wrap gap-x-6 gap-y-2">
+      <ul data-reveal style="--reveal-delay:240ms" class="mt-8 flex flex-wrap justify-center gap-x-5 gap-y-2 sm:mt-10 lg:justify-start">
         {
           POINTS.map((point) => (
             <li class="flex items-center gap-2 text-[0.9375rem] text-ink-2">
@@ -57,7 +62,7 @@ const POINTS = ['Free to use', 'Works offline', 'Pakistani foods included'];
     </div>
 
     <div class="relative mx-auto w-full max-w-[26rem]" data-reveal style="--reveal-delay:120ms">
-      <PhoneFrame label="The CalNet app showing today's calories, macros and meals">
+      <PhoneFrame class="hero-float" label="The CalNet app showing today's calories, macros and meals">
         <NutritionScreen />
       </PhoneFrame>
 

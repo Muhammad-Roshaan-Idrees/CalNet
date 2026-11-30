@@ -159,3 +159,19 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A slow, barely-there float for the hero phone (desktop only, motion allowed). */
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  .hero-float {
+    animation: hero-float 7s ease-in-out infinite;
+  }
+}
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}

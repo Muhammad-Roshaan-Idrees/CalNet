@@ -34,8 +34,8 @@ const COLUMNS = [
 ---
 
 <footer class="border-t border-line bg-surface">
-  <div class="container-page grid gap-12 py-16 md:grid-cols-[1.4fr_repeat(3,1fr)]">
-    <div class="max-w-xs">
+  <div class="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 sm:py-16 md:grid-cols-[1.4fr_repeat(3,1fr)] md:gap-12">
+    <div class="col-span-2 max-w-xs md:col-span-1">
       <Image src={logo} alt="CalNet" height={36} densities={[1, 2]} class="h-9 w-auto" />
       <p class="mt-4 text-[0.9375rem] leading-relaxed text-ink-2">
         Nutrition, fitness and expert care in one app. Made for everyday life, including the food you actually eat.
@@ -43,7 +43,7 @@ const COLUMNS = [
     </div>
     {
       COLUMNS.map((column) => (
-        <nav aria-label={column.title}>
+        <nav aria-label={column.title} class={column.title === 'Contact' ? 'col-span-2 md:col-span-1' : undefined}>
           <h2 class="font-sans text-xs font-bold tracking-[0.14em] text-ink-3 uppercase">{column.title}</h2>
           <ul class="mt-4 space-y-3">
             {column.links.map((link) => (

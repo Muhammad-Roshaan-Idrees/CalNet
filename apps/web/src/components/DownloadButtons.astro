@@ -16,13 +16,14 @@ const hasPlay = isOnPlayStore(release);
 const isDark = tone === 'dark';
 ---
 
-<div class:list={['flex flex-wrap items-center gap-3', className]}>
+<!-- Full-width and stacked on phones (easy to tap), side by side from tablet up. -->
+<div class:list={['grid gap-3 sm:flex sm:flex-wrap sm:items-center', className]}>
   {
     hasApk ? (
       <a
         href="/download"
         class:list={[
-          'group inline-flex h-13 items-center gap-3 rounded-full pr-6 pl-5 font-semibold transition-[background-color,box-shadow] duration-200 active:scale-[0.98]',
+          'group inline-flex h-13 items-center justify-center gap-3 rounded-full pr-6 pl-5 sm:justify-start font-semibold transition-[background-color,box-shadow] duration-200 active:scale-[0.98]',
           isDark
             ? 'bg-white text-teal hover:bg-teal-soft'
             : 'bg-teal text-white shadow-[0_6px_18px_-6px_rgb(11_59_68/0.5)] hover:bg-teal-deep',
@@ -38,7 +39,7 @@ const isDark = tone === 'dark';
       <a
         href="/download"
         class:list={[
-          'inline-flex h-13 items-center gap-3 rounded-full pr-6 pl-5 font-semibold transition-colors duration-200',
+          'inline-flex h-13 items-center justify-center gap-3 rounded-full pr-6 pl-5 sm:justify-start font-semibold transition-colors duration-200',
           isDark ? 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/15' : 'bg-surface text-ink ring-1 ring-line-strong hover:ring-ink-3',
         ]}
       >
@@ -58,7 +59,7 @@ const isDark = tone === 'dark';
         target="_blank"
         rel="noopener noreferrer"
         class:list={[
-          'inline-flex h-13 items-center gap-3 rounded-full pr-6 pl-5 font-semibold transition-colors duration-200',
+          'inline-flex h-13 items-center justify-center gap-3 rounded-full pr-6 pl-5 sm:justify-start font-semibold transition-colors duration-200',
           isDark ? 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/15' : 'bg-ink text-white hover:bg-teal-deep',
         ]}
       >
@@ -71,7 +72,7 @@ const isDark = tone === 'dark';
     ) : (
       <span
         class:list={[
-          'inline-flex h-13 items-center gap-3 rounded-full pr-6 pl-5 font-semibold',
+          'inline-flex h-13 items-center justify-center gap-3 rounded-full pr-6 pl-5 sm:justify-start font-semibold',
           isDark ? 'text-white/60 ring-1 ring-white/15' : 'text-ink-3 ring-1 ring-line',
         ]}
         aria-label="Google Play: coming soon"
