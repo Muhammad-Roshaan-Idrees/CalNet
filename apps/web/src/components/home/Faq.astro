@@ -15,13 +15,13 @@ import Icon from '../Icon.astro';
         <a href={`mailto:${SITE.contactEmail}`} class="font-semibold text-leaf underline-offset-4 hover:underline">{SITE.contactEmail}</a>.
       </p>
     </div>
-    <div class="divide-y divide-line border-y border-line" data-reveal style="--reveal-delay:80ms">
+    <div class="glass-strong divide-y divide-line/80 rounded-[var(--radius-panel)] px-5 sm:px-8" data-reveal style="--reveal-delay:80ms">
       {
         FAQ.map((item, index) => (
           <details class="group" open={index === 0}>
             <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left font-display text-base font-bold text-ink transition-colors hover:text-leaf sm:gap-6 sm:py-6 sm:text-lg [&::-webkit-details-marker]:hidden">
               {item.question}
-              <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-mist text-ink-2 transition-[transform,background-color] duration-300 group-open:rotate-180 group-open:bg-leaf-soft group-open:text-leaf">
+              <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-white text-ink-2 ring-1 ring-line transition-[transform,background-color] duration-300 group-open:rotate-180 group-open:bg-leaf-soft group-open:text-leaf">
                 <Icon name="chevronDown" size={18} />
               </span>
             </summary>
