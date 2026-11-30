@@ -1,0 +1,32 @@
+---
+import Icon from '../Icon.astro';
+
+interface Props {
+  active: 'home' | 'nutrition' | 'fitness' | 'profile';
+}
+const { active } = Astro.props;
+const TABS = [
+  { key: 'home', label: 'Home', icon: 'leaf' },
+  { key: 'nutrition', label: 'Nutrition', icon: 'utensils' },
+  { key: 'fitness', label: 'Fitness', icon: 'dumbbell' },
+  { key: 'profile', label: 'Profile', icon: 'user' },
+] as const;
+---
+
+<!-- The app's floating pill tab bar, in miniature. -->
+<div class="absolute inset-x-3 bottom-3 flex h-11 items-center justify-between rounded-full bg-white/95 p-1 shadow-soft ring-1 ring-line">
+  {
+    TABS.map((tab) =>
+      tab.key === active ? (
+        <span class="flex h-full items-center gap-1.5 rounded-full bg-white px-3 text-[11px] font-semibold text-ink shadow-[0_3px_10px_rgb(12_35_40/0.12)]">
+          <Icon name={tab.icon} size={14} />
+          {tab.label}
+        </span>
+      ) : (
+        <span class="flex size-9 items-center justify-center text-ink-2">
+          <Icon name={tab.icon} size={15} />
+        </span>
+      ),
+    )
+  }
+</div>

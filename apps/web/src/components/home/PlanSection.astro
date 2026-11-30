@@ -1,0 +1,84 @@
+---
+import Icon from '../Icon.astro';
+
+const MACROS = [
+  { label: 'Protein', grams: 115, share: 34, color: 'bg-protein' },
+  { label: 'Carbs', grams: 142, share: 41, color: 'bg-carbs' },
+  { label: 'Fat', grams: 38, share: 25, color: 'bg-fat' },
+];
+const BREAKDOWN = [
+  { label: 'Energy at rest', value: '1,363 kcal' },
+  { label: 'With your activity', value: '1,874 kcal' },
+  { label: 'Goal: lose weight', value: '−504 kcal', isStrong: true },
+];
+const POINTS = [
+  'Based on the Mifflin–St Jeor equation, the standard used by dietitians',
+  'Adjusts automatically when your weight, activity or goal changes',
+  'Prefer your own numbers? Switch to custom targets at any time',
+];
+---
+
+<section class="py-16 sm:py-24 lg:py-32">
+  <div class="container-page grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
+    <div data-reveal>
+      <p class="eyebrow">Your plan</p>
+      <h2 class="mt-3 text-[1.85rem] leading-tight font-extrabold text-ink sm:text-[2.6rem] sm:leading-[1.1]">
+        No guesswork. Your numbers, calculated for you.
+      </h2>
+      <p class="mt-5 max-w-lg text-[1.0625rem] leading-relaxed text-ink-2 sm:text-lg">
+        You shouldn’t need to know how many calories you need. CalNet works it out from your details and shows exactly how
+        it got there.
+      </p>
+      <ul class="mt-8 space-y-4">
+        {
+          POINTS.map((point) => (
+            <li class="flex gap-3 text-ink">
+              <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-leaf-soft text-leaf">
+                <Icon name="check" size={14} strokeWidth={2.5} />
+              </span>
+              {point}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <div data-reveal style="--reveal-delay:100ms" class="relative">
+      <div
+        aria-hidden="true"
+        class="absolute -inset-8 rounded-[3rem] bg-[radial-gradient(closest-side,rgb(31_163_92/0.1),transparent)]"
+      >
+      </div>
+      <!-- The same plan card a new user sees at the end of setup. -->
+      <article class="relative mx-auto max-w-md rounded-[var(--radius-panel)] bg-surface p-5 shadow-lift ring-1 ring-line sm:p-7" aria-label="Example daily plan">
+        <p class="text-xs font-bold tracking-[0.14em] text-ink-3 uppercase">Recommended for you</p>
+        <p class="mt-2 flex items-baseline gap-2">
+          <span class="font-display text-[2.75rem] leading-none font-extrabold tracking-tight text-ink tabular-nums sm:text-5xl">1,370</span>
+          <span class="text-ink-2">kcal a day</span>
+        </p>
+        <div class="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
+          {
+            MACROS.map((macro) => (
+              <div class="rounded-2xl bg-mist p-3 sm:p-4">
+                <span class={`block size-2 rounded-full ${macro.color}`} />
+                <p class="mt-3 text-sm text-ink-2">{macro.label}</p>
+                <p class="font-display text-lg font-bold whitespace-nowrap text-ink tabular-nums sm:text-xl">{macro.grams} g</p>
+                <p class="text-[0.6875rem] text-ink-3 tabular-nums sm:text-xs">{macro.share}% of kcal</p>
+              </div>
+            ))
+          }
+        </div>
+        <dl class="mt-6 space-y-2.5 border-t border-line pt-5">
+          {
+            BREAKDOWN.map((row) => (
+              <div class="flex justify-between text-sm">
+                <dt class="text-ink-2">{row.label}</dt>
+                <dd class:list={['tabular-nums', row.isStrong ? 'font-semibold text-ink' : 'text-ink-2']}>{row.value}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </article>
+    </div>
+  </div>
+</section>

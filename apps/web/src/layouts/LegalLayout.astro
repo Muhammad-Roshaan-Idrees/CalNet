@@ -1,0 +1,30 @@
+---
+import Layout from './Layout.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  /** ISO date the document last changed. */
+  updatedAt: string;
+}
+
+const { title, description, updatedAt } = Astro.props;
+const updated = new Date(`${updatedAt}T00:00:00`).toLocaleDateString('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+---
+
+<Layout title={title} description={description}>
+  <article class="container-page pt-24 pb-16 sm:pt-40 sm:pb-24">
+    <header class="max-w-3xl border-b border-line pb-8">
+      <p class="eyebrow">Legal</p>
+      <h1 class="mt-3 text-[2.1rem] leading-tight font-extrabold text-ink sm:text-5xl">{title}</h1>
+      <p class="mt-4 text-ink-3">Last updated {updated}</p>
+    </header>
+    <div class="prose-legal max-w-3xl">
+      <slot />
+    </div>
+  </article>
+</Layout>

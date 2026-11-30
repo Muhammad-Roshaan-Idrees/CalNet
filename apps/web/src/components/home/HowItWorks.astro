@@ -1,0 +1,45 @@
+---
+const STEPS = [
+  {
+    title: 'Create your account',
+    text: 'Sign up with your email and confirm it with a 6-digit code. It takes less than a minute.',
+  },
+  {
+    title: 'Get your daily plan',
+    text: 'Tell us your age, height, weight, activity and goal. CalNet works out your calories and macros for you.',
+  },
+  {
+    title: 'Track and improve',
+    text: 'Log meals and workouts as you go. Your dashboard shows what you’ve eaten, what’s left and how your week is going.',
+  },
+];
+---
+
+<section id="how-it-works" class="border-y border-line bg-surface py-16 sm:py-24 lg:py-32">
+  <div class="container-page">
+    <div class="mx-auto max-w-2xl text-center" data-reveal>
+      <p class="eyebrow">How it works</p>
+      <h2 class="mt-3 text-[1.85rem] leading-tight font-extrabold text-ink sm:text-[2.6rem] sm:leading-[1.1]">Up and running in three steps.</h2>
+    </div>
+
+    <div class="relative mx-auto mt-10 max-w-md sm:mt-16 md:max-w-none">
+      <!-- The thread that connects the steps on wide screens. -->
+      <div aria-hidden="true" class="absolute top-7 right-[16%] left-[16%] hidden h-px bg-line md:block"></div>
+      <!-- Phones: a vertical timeline. Wide screens: three columns joined by a line. -->
+      <div aria-hidden="true" class="absolute top-7 bottom-7 left-7 w-px bg-line-strong md:hidden"></div>
+      <ol class="relative grid gap-8 md:grid-cols-3 md:gap-6">
+      {
+        STEPS.map((step, index) => (
+          <li data-reveal style={`--reveal-delay:${index * 90}ms`} class="relative grid grid-cols-[3.5rem_1fr] gap-x-5 md:block md:text-center">
+            <span class="relative row-span-2 flex size-14 items-center justify-center rounded-full bg-canvas font-display text-lg font-extrabold text-teal ring-1 ring-line md:mx-auto">
+              {String(index + 1).padStart(2, '0')}
+            </span>
+            <h3 class="self-end text-lg font-bold text-ink md:mt-6 md:text-xl">{step.title}</h3>
+            <p class="mt-1.5 leading-relaxed text-ink-2 md:mx-auto md:mt-3 md:max-w-xs">{step.text}</p>
+          </li>
+        ))
+      }
+      </ol>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,177 @@
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/dm-sans';
+@import 'tailwindcss';
+
+/*
+ * CalNet "Deep Teal & Leaf": the same palette and type pair as the mobile app
+ * (apps/mobile/src/theme) and the admin panel.
+ */
+@theme {
+  --font-display: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+  --color-canvas: #f7f9f8;
+  --color-surface: #ffffff;
+  --color-mist: #eef3f1;
+  --color-line: #e2e9e6;
+  --color-line-strong: #c6d2ce;
+
+  --color-ink: #0c2328;
+  --color-ink-2: #4b5f63;
+  --color-ink-3: #73868a;
+
+  --color-teal: #0b3b44;
+  --color-teal-deep: #072b32;
+  --color-teal-soft: #e1edeb;
+  --color-leaf: #178a4d;
+  --color-leaf-bright: #1fa35c;
+  --color-leaf-soft: #e2f4e9;
+  --color-lime: #8ccb2e;
+
+  --color-protein: #2c67a0;
+  --color-carbs: #a9690c;
+  --color-fat: #b04a3b;
+
+  --radius-card: 1.25rem;
+  --radius-panel: 1.75rem;
+
+  --shadow-soft: 0 1px 2px rgb(12 35 40 / 0.04), 0 8px 24px rgb(12 35 40 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(12 35 40 / 0.05), 0 18px 40px rgb(12 35 40 / 0.1);
+  --shadow-phone: 0 30px 60px -18px rgb(7 43 50 / 0.35), 0 12px 24px -12px rgb(7 43 50 / 0.25);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 5.5rem;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01';
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    background: var(--color-leaf-soft);
+    color: var(--color-teal);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-leaf);
+    outline-offset: 3px;
+    border-radius: 0.5rem;
+  }
+}
+
+@layer components {
+  .container-page {
+    width: 100%;
+    max-width: 72rem;
+    margin-inline: auto;
+    padding-inline: 1.25rem;
+  }
+  @media (min-width: 640px) {
+    .container-page {
+      padding-inline: 2rem;
+    }
+  }
+
+  .eyebrow {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-leaf);
+  }
+
+  /* Long-form pages (privacy, terms). */
+  .prose-legal h2 {
+    margin-top: 2.5rem;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+  .prose-legal h3 {
+    margin-top: 1.5rem;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+  .prose-legal p,
+  .prose-legal li {
+    margin-top: 0.75rem;
+    color: var(--color-ink-2);
+    line-height: 1.75;
+  }
+  .prose-legal ul {
+    list-style: disc;
+    padding-left: 1.25rem;
+  }
+  .prose-legal a {
+    color: var(--color-leaf);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+/* Scroll reveal: content rises in once as it enters the viewport. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-reveal] {
+    opacity: 0;
+    transform: translateY(16px);
+    transition:
+      opacity 0.7s var(--ease-out-soft),
+      transform 0.7s var(--ease-out-soft);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+  [data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* A slow, barely-there float for the hero phone (desktop only, motion allowed). */
+@media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+  .hero-float {
+    animation: hero-float 7s ease-in-out infinite;
+  }
+}
+@keyframes hero-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
