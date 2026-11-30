@@ -1,0 +1,39 @@
+---
+import { Image } from 'astro:assets';
+
+import mark from '@/assets/calnet-mark.png';
+
+import DownloadButtons from '../DownloadButtons.astro';
+---
+
+<section class="pb-24 sm:pb-32">
+  <div class="container-page">
+    <div
+      data-reveal
+      class="relative overflow-hidden rounded-[2rem] bg-teal px-8 py-16 text-center sm:px-16 sm:py-20"
+    >
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute -top-32 -right-24 size-[28rem] rounded-full bg-[radial-gradient(closest-side,rgb(140_203_46/0.22),transparent)]"
+      >
+      </div>
+      <div
+        aria-hidden="true"
+        class="pointer-events-none absolute -bottom-40 -left-24 size-[30rem] rounded-full bg-[radial-gradient(closest-side,rgb(31_163_92/0.25),transparent)]"
+      >
+      </div>
+      <div class="relative">
+        <span class="mx-auto flex size-16 items-center justify-center rounded-2xl bg-white shadow-lift">
+          <Image src={mark} alt="" width={96} class="w-11" />
+        </span>
+        <h2 class="mx-auto mt-8 max-w-2xl text-3xl font-extrabold text-white sm:text-[2.6rem] sm:leading-[1.1]">
+          Start your plan today.
+        </h2>
+        <p class="mx-auto mt-4 max-w-lg text-lg leading-relaxed text-white/75">
+          Free on Android. Set up in under a minute, then track at your own pace.
+        </p>
+        <DownloadButtons tone="dark" class="mt-10 justify-center" />
+      </div>
+    </div>
+  </div>
+</section>

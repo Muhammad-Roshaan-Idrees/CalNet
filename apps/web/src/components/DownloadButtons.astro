@@ -1,0 +1,87 @@
+---
+import { LATEST_RELEASE, isApkAvailable, isOnPlayStore } from '@/data/release';
+
+import Icon from './Icon.astro';
+
+interface Props {
+  /** `dark` for use on the teal call-to-action band. */
+  tone?: 'light' | 'dark';
+  class?: string;
+}
+
+const { tone = 'light', class: className } = Astro.props;
+const release = LATEST_RELEASE;
+const hasApk = isApkAvailable(release);
+const hasPlay = isOnPlayStore(release);
+const isDark = tone === 'dark';
+---
+
+<div class:list={['flex flex-wrap items-center gap-3', className]}>
+  {
+    hasApk ? (
+      <a
+        href="/download"
+        class:list={[
+          'group inline-flex h-13 items-center gap-3 rounded-full pr-6 pl-5 font-semibold transition-[background-color,box-shadow] duration-200 active:scale-[0.98]',
+          isDark
+            ? 'bg-white text-teal hover:bg-teal-soft'
+            : 'bg-teal text-white shadow-[0_6px_18px_-6px_rgb(11_59_68/0.5)] hover:bg-teal-deep',
+        ]}
+      >
+        <Icon name="download" size={20} />
+        <span class="flex flex-col items-start leading-tight">
+          <span class:list={['text-[0.6875rem] font-medium', isDark ? 'text-ink-2' : 'text-white/70']}>Download for</span>
+          <span class="text-[0.9375rem]">Android</span>
+        </span>
+      </a>
+    ) : (
+      <a
+        href="/download"
+        class:list={[
+          'inline-flex h-13 items-center gap-3 rounded-full pr-6 pl-5 font-semibold transition-colors duration-200',
+          isDark ? 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/15' : 'bg-surface text-ink ring-1 ring-line-strong hover:ring-ink-3',
+        ]}
+      >
+        <Icon name="smartphone" size={20} />
+        <span class="flex flex-col items-start leading-tight">
+          <span class:list={['text-[0.6875rem] font-medium', isDark ? 'text-white/70' : 'text-ink-3']}>Android app</span>
+          <span class="text-[0.9375rem]">Coming soon</span>
+        </span>
+      </a>
+    )
+  }
+
+  {
+    hasPlay ? (
+      <a
+        href={release.playStoreUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        class:list={[
+          'inline-flex h-13 items-center gap-3 rounded-full pr-6 pl-5 font-semibold transition-colors duration-200',
+          isDark ? 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/15' : 'bg-ink text-white hover:bg-teal-deep',
+        ]}
+      >
+        <Icon name="play" size={18} />
+        <span class="flex flex-col items-start leading-tight">
+          <span class="text-[0.6875rem] font-medium opacity-70">Get it on</span>
+          <span class="text-[0.9375rem]">Google Play</span>
+        </span>
+      </a>
+    ) : (
+      <span
+        class:list={[
+          'inline-flex h-13 items-center gap-3 rounded-full pr-6 pl-5 font-semibold',
+          isDark ? 'text-white/60 ring-1 ring-white/15' : 'text-ink-3 ring-1 ring-line',
+        ]}
+        aria-label="Google Play: coming soon"
+      >
+        <Icon name="play" size={18} />
+        <span class="flex flex-col items-start leading-tight">
+          <span class="text-[0.6875rem] font-medium">Google Play</span>
+          <span class="text-[0.9375rem]">Coming soon</span>
+        </span>
+      </span>
+    )
+  }
+</div>

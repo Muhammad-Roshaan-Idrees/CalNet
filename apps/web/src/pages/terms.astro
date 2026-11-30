@@ -1,0 +1,76 @@
+---
+import { SITE } from '@/data/site';
+import LegalLayout from '@/layouts/LegalLayout.astro';
+---
+
+<LegalLayout
+  title="Terms of use"
+  description="The terms that apply when you use the CalNet app and calnet.tech."
+  updatedAt="2026-11-30"
+>
+  <p>
+    These terms apply when you use the CalNet app or calnet.tech. By creating an account, you agree to them. Please also
+    read our <a href="/privacy">privacy policy</a>.
+  </p>
+
+  <h2>1. Who can use CalNet</h2>
+  <p>You must be at least 13 years old. If you are under 18, please use CalNet with the agreement of a parent or guardian.</p>
+
+  <h2>2. Health information, not medical advice</h2>
+  <p>
+    CalNet gives general guidance for healthy eating and exercise. Calorie and macro targets are estimates based on standard
+    formulas. CalNet does not diagnose or treat any condition. Speak to a qualified healthcare professional before changing
+    your diet or exercise, especially if you are pregnant, have a medical condition or take medication.
+  </p>
+
+  <h2>3. Your account</h2>
+  <ul>
+    <li>Give accurate information and keep your password private.</li>
+    <li>You are responsible for activity on your account. Tell us straight away if you think it has been misused.</li>
+    <li>You can delete your account at any time from the app.</li>
+  </ul>
+
+  <h2>4. Acceptable use</h2>
+  <p>Do not misuse CalNet. In particular, do not:</p>
+  <ul>
+    <li>try to access other people’s accounts or data, or our systems without permission;</li>
+    <li>upload unlawful, offensive or misleading content;</li>
+    <li>copy, resell or reverse-engineer the app except where the law allows.</li>
+  </ul>
+
+  <h2>5. Expert consultations</h2>
+  <p>
+    When available, consultations are provided by independent, verified experts. Fees, cancellation and refund rules will be
+    shown before you pay. Advice from an expert is their own professional responsibility.
+  </p>
+
+  <h2>6. Suspension</h2>
+  <p>
+    We may suspend or close accounts that break these terms or put other users at risk. Where reasonable, we’ll tell you why
+    and give you a chance to respond.
+  </p>
+
+  <h2>7. Our content</h2>
+  <p>
+    The CalNet name, logo, app and website content belong to us. Your data stays yours; you give us permission to store and
+    process it only to provide the service, as described in the privacy policy.
+  </p>
+
+  <h2>8. Availability and liability</h2>
+  <p>
+    We work to keep CalNet available and accurate, but we provide it “as is” and cannot promise it will always be
+    uninterrupted or error-free. To the extent the law allows, we are not liable for indirect losses arising from your use
+    of CalNet.
+  </p>
+
+  <h2>9. Changes</h2>
+  <p>We may update these terms. If changes are significant, we’ll tell you in the app before they take effect.</p>
+
+  <h2>10. Governing law</h2>
+  <p>These terms are governed by the laws of Pakistan.</p>
+
+  <h2>Contact</h2>
+  <p>
+    Questions about these terms? Email <a href={`mailto:${SITE.contactEmail}`}>{SITE.contactEmail}</a>.
+  </p>
+</LegalLayout>
