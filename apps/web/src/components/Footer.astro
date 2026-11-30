@@ -1,9 +1,17 @@
 ---
 import { Image } from 'astro:assets';
 
-import logo from '@/assets/calnet-logo.png';
+import mark from '@/assets/calnet-mark.png';
 import { SITE } from '@/data/site';
 
+import Icon from './Icon.astro';
+
+interface Props {
+  /** The download card; off on the home page, which ends with its own call to action. */
+  showCta?: boolean;
+}
+
+const { showCta = true } = Astro.props;
 const year = new Date().getFullYear();
 
 const COLUMNS = [
@@ -23,45 +31,96 @@ const COLUMNS = [
       { label: 'Terms of use', href: '/terms' },
     ],
   },
-  {
-    title: 'Contact',
-    links: [
-      { label: SITE.contactEmail, href: `mailto:${SITE.contactEmail}` },
-      { label: SITE.supportEmail, href: `mailto:${SITE.supportEmail}` },
-    ],
-  },
 ] as const;
 ---
 
-<footer class="border-t border-line bg-surface">
-  <div class="container-page grid grid-cols-2 gap-x-6 gap-y-10 py-12 sm:py-16 md:grid-cols-[1.4fr_repeat(3,1fr)] md:gap-12">
-    <div class="col-span-2 max-w-xs md:col-span-1">
-      <Image src={logo} alt="CalNet" height={36} densities={[1, 2]} class="h-9 w-auto" />
-      <p class="mt-4 text-[0.9375rem] leading-relaxed text-ink-2">
-        Nutrition, fitness and expert care in one app. Made for everyday life, including the food you actually eat.
-      </p>
+<footer class="relative overflow-hidden bg-teal-deep text-white">
+  <!-- Soft brand light behind the glass. -->
+  <div aria-hidden="true" class="pointer-events-none absolute inset-0">
+    <div class="absolute -top-40 -right-32 size-[34rem] rounded-full bg-[radial-gradient(closest-side,rgb(31_163_92/0.28),transparent)]"></div>
+    <div class="absolute -bottom-48 -left-24 size-[30rem] rounded-full bg-[radial-gradient(closest-side,rgb(140_203_46/0.14),transparent)]"></div>
+  </div>
+
+  <div class="container-page relative pt-14 pb-8 sm:pt-20">
+    <!-- A last, quiet invitation to download. -->
+    {showCta ? (
+    <div class="glass-dark flex flex-col items-start gap-6 rounded-[var(--radius-panel)] p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
+      <div class="flex items-center gap-4">
+        <span class="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-white shadow-lift">
+          <Image src={mark} alt="" width={84} class="w-9" />
+        </span>
+        <div>
+          <p class="font-display text-xl font-bold sm:text-2xl">Your plan is one download away.</p>
+          <p class="mt-1 text-white/65">Free for Android. Set up in under a minute.</p>
+        </div>
+      </div>
+      <a
+        href="/download"
+        class="group inline-flex h-12 shrink-0 items-center gap-2 rounded-full bg-white px-6 font-semibold text-teal transition-[background-color,transform] duration-200 hover:-translate-y-0.5 hover:bg-leaf-soft max-sm:w-full max-sm:justify-center"
+      >
+        <Icon name="download" size={18} />
+        Get the app
+      </a>
     </div>
-    {
-      COLUMNS.map((column) => (
-        <nav aria-label={column.title} class={column.title === 'Contact' ? 'col-span-2 md:col-span-1' : undefined}>
-          <h2 class="font-sans text-xs font-bold tracking-[0.14em] text-ink-3 uppercase">{column.title}</h2>
-          <ul class="mt-4 space-y-3">
-            {column.links.map((link) => (
+    ) : null}
+
+    <div
+      class:list={[
+        'grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.5fr_1fr_1fr_1.2fr] md:gap-10',
+        showCta && 'mt-14 sm:mt-16',
+      ]}
+    >
+      <div class="col-span-2 md:col-span-1">
+        <a href="/" class="inline-flex items-center gap-2.5" aria-label="CalNet home">
+          <span class="flex size-9 items-center justify-center rounded-xl bg-white">
+            <Image src={mark} alt="" width={56} class="w-6" />
+          </span>
+          <span class="font-display text-xl font-extrabold tracking-tight">Cal<span class="text-lime">Net</span></span>
+        </a>
+        <p class="mt-4 max-w-xs leading-relaxed text-white/65">
+          Nutrition, fitness and expert care in one app. Made for everyday life, including the food you actually eat.
+        </p>
+      </div>
+
+      {
+        COLUMNS.map((column) => (
+          <nav aria-label={column.title}>
+            <h2 class="font-sans text-xs font-bold tracking-[0.14em] text-white/50 uppercase">{column.title}</h2>
+            <ul class="mt-4 space-y-3">
+              {column.links.map((link) => (
+                <li>
+                  <a href={link.href} class="text-white/80 transition-colors duration-200 hover:text-white">
+                    {link.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))
+      }
+
+      <div class="col-span-2 md:col-span-1">
+        <h2 class="font-sans text-xs font-bold tracking-[0.14em] text-white/50 uppercase">Contact</h2>
+        <ul class="mt-4 space-y-3">
+          {
+            [SITE.contactEmail, SITE.supportEmail].map((email) => (
               <li>
-                <a href={link.href} class="text-[0.9375rem] text-ink-2 transition-colors duration-200 hover:text-leaf">
-                  {link.label}
+                <a href={`mailto:${email}`} class="group inline-flex items-center gap-2.5 text-white/80 transition-colors hover:text-white">
+                  <span class="glass-dark flex size-8 items-center justify-center rounded-lg">
+                    <Icon name="mail" size={15} />
+                  </span>
+                  {email}
                 </a>
               </li>
-            ))}
-          </ul>
-        </nav>
-      ))
-    }
-  </div>
-  <div class="border-t border-line">
-    <div class="container-page flex flex-col gap-2 py-6 text-sm text-ink-3 sm:flex-row sm:items-center sm:justify-between">
+            ))
+          }
+        </ul>
+      </div>
+    </div>
+
+    <div class="mt-14 flex flex-col gap-2 border-t border-white/10 pt-6 text-sm text-white/50 sm:flex-row sm:items-center sm:justify-between">
       <p>© {year} CalNet. All rights reserved.</p>
-      <p>CalNet gives general wellness guidance and is not a substitute for medical advice.</p>
+      <p>General wellness guidance, not a substitute for medical advice.</p>
     </div>
   </div>
 </footer>

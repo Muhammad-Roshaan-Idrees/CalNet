@@ -52,7 +52,7 @@ const FEATURES: Feature[] = [
 ];
 ---
 
-<section id="features" class="py-16 sm:py-24 lg:py-32">
+<section id="features" class="overflow-x-clip py-16 sm:py-24 lg:py-32">
   <div class="container-page">
     <div class="max-w-2xl max-lg:mx-auto max-lg:text-center" data-reveal>
       <p class="eyebrow">Features</p>
@@ -66,7 +66,7 @@ const FEATURES: Feature[] = [
       <div
         role="tablist"
         aria-label="CalNet features"
-        class="mx-auto flex w-full max-w-sm rounded-full bg-mist p-1 ring-1 ring-line lg:hidden"
+        class="glass mx-auto flex w-full max-w-sm rounded-full p-1 lg:hidden"
         data-reveal
       >
         {
@@ -78,7 +78,7 @@ const FEATURES: Feature[] = [
               aria-selected={index === 0 ? 'true' : 'false'}
               aria-controls={`panel-${feature.id}`}
               tabindex={index === 0 ? 0 : -1}
-              class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-semibold text-ink-2 ring-1 ring-transparent transition-[background-color,box-shadow,color] duration-300 aria-selected:bg-surface aria-selected:text-ink aria-selected:shadow-soft aria-selected:ring-line"
+              class="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-semibold text-ink-2 ring-1 ring-transparent transition-[background-color,box-shadow,color] duration-300 aria-selected:bg-white aria-selected:text-teal aria-selected:shadow-soft aria-selected:ring-white"
             >
               <Icon name={feature.icon} size={16} />
               {feature.id === 'experts' ? 'Experts' : feature.title}
@@ -94,7 +94,7 @@ const FEATURES: Feature[] = [
             <div
               data-reveal
               style={`--reveal-delay:${index * 70}ms`}
-              class="group/feature rounded-[var(--radius-panel)] ring-1 ring-transparent transition-[background-color,box-shadow] duration-300 hover:bg-surface/70 has-[[aria-selected=true]]:bg-surface has-[[aria-selected=true]]:shadow-soft has-[[aria-selected=true]]:ring-line"
+              class="group/feature rounded-[var(--radius-panel)] ring-1 ring-transparent transition-[background-color,box-shadow] duration-300 hover:bg-white/40 has-[[aria-selected=true]]:bg-white/70 has-[[aria-selected=true]]:shadow-lift has-[[aria-selected=true]]:ring-white/80 has-[[aria-selected=true]]:backdrop-blur-xl"
             >
               <button
                 type="button"
@@ -165,7 +165,7 @@ const FEATURES: Feature[] = [
               data-tab-panel={feature.id}
               data-active={index === 0 ? '' : undefined}
               aria-hidden={index === 0 ? 'false' : 'true'}
-              class="pointer-events-none col-start-1 row-start-1 mx-auto w-full max-w-md rounded-[var(--radius-panel)] bg-surface p-6 opacity-0 shadow-soft ring-1 ring-line transition-opacity duration-200 data-[active]:pointer-events-auto data-[active]:opacity-100 data-[active]:delay-100 data-[active]:duration-500"
+              class="pointer-events-none col-start-1 row-start-1 glass-strong mx-auto w-full max-w-md rounded-[var(--radius-panel)] p-6 opacity-0 transition-opacity duration-200 data-[active]:pointer-events-auto data-[active]:opacity-100 data-[active]:delay-100 data-[active]:duration-500"
             >
               <div class="flex items-center gap-3">
                 <span class="flex size-10 items-center justify-center rounded-xl bg-leaf-soft text-leaf">
