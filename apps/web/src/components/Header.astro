@@ -8,23 +8,24 @@ import Button from './Button.astro';
 import Icon from './Icon.astro';
 ---
 
-<header
-  data-header
-  class="fixed inset-x-0 top-0 z-50 border-b border-transparent transition-[background-color,border-color,backdrop-filter] duration-300 data-[scrolled=true]:border-line/80 data-[scrolled=true]:bg-canvas/80 data-[scrolled=true]:backdrop-blur-xl"
->
-  <nav class="container-page flex h-16 items-center justify-between sm:h-[4.5rem]" aria-label="Main">
-    <a href="/" class="-ml-1 flex items-center rounded-lg p-1" aria-label="CalNet home">
+<!-- A floating frosted-glass bar; it gains a deeper shadow once the page scrolls. -->
+<header data-header class="group fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
+  <nav
+    aria-label="Main"
+    class="glass mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full pr-2 pl-4 transition-shadow duration-300 group-data-[scrolled=true]:shadow-[inset_0_1px_0_rgb(255_255_255/0.8),0_14px_40px_-14px_rgb(12_35_40/0.22)] sm:h-16 sm:pl-5"
+  >
+    <a href="/" class="flex items-center rounded-lg p-1" aria-label="CalNet home">
       <Image src={logo} alt="CalNet" height={36} densities={[1, 2]} class="h-8 w-auto sm:h-9" loading="eager" />
     </a>
 
-    <ul class="hidden items-center gap-1 md:flex">
+    <ul class="hidden items-center gap-1 rounded-full bg-ink/[0.045] p-1 ring-1 ring-ink/[0.04] md:flex">
       {
         NAV_LINKS.map((link) => (
           <li>
             <a
               href={link.href}
               data-nav-link
-              class="rounded-full px-4 py-2 text-[0.9375rem] font-medium text-ink-2 transition-colors duration-200 hover:bg-mist hover:text-ink aria-[current=true]:bg-mist aria-[current=true]:text-ink"
+              class="block rounded-full px-4 py-2 text-[0.9375rem] font-medium text-ink-2 transition-[background-color,color,box-shadow] duration-200 hover:bg-white/75 hover:text-ink hover:shadow-[0_1px_2px_rgb(12_35_40/0.05)] aria-[current=true]:bg-white aria-[current=true]:text-teal aria-[current=true]:shadow-[0_1px_2px_rgb(12_35_40/0.06),0_6px_16px_-6px_rgb(12_35_40/0.18)]"
             >
               {link.label}
             </a>
@@ -33,13 +34,13 @@ import Icon from './Icon.astro';
       }
     </ul>
 
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-1.5">
       <Button href="/download" icon="download" iconPosition="start" size="sm" class="sm:hidden">Get the app</Button>
       <Button href="/download" icon="download" iconPosition="start" class="max-sm:hidden">Get the app</Button>
       <button
         type="button"
         data-menu-toggle
-        class="inline-flex size-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-mist md:hidden"
+        class="inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-white/70 md:hidden"
         aria-expanded="false"
         aria-controls="mobile-menu"
         aria-label="Open menu"
@@ -50,18 +51,18 @@ import Icon from './Icon.astro';
     </div>
   </nav>
 
-  <div
-    id="mobile-menu"
-    data-menu
-    hidden
-    class="border-t border-line bg-canvas shadow-soft md:hidden"
-  >
-    <ul class="container-page flex flex-col gap-1 py-4">
+  <div id="mobile-menu" data-menu hidden class="glass-strong mx-auto mt-2 max-w-6xl rounded-3xl p-2 md:hidden">
+    <ul class="flex flex-col">
       {
         NAV_LINKS.map((link) => (
           <li>
-            <a href={link.href} data-menu-link class="block rounded-xl px-3 py-3 text-base font-medium text-ink hover:bg-mist">
+            <a
+              href={link.href}
+              data-menu-link
+              class="flex items-center justify-between rounded-2xl px-4 py-3.5 text-base font-medium text-ink transition-colors hover:bg-white/80"
+            >
               {link.label}
+              <Icon name="arrowRight" size={18} class="text-ink-3" />
             </a>
           </li>
         ))

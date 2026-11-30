@@ -15,7 +15,7 @@ const STEPS = [
 ];
 ---
 
-<section id="how-it-works" class="border-y border-line bg-surface py-16 sm:py-24 lg:py-32">
+<section id="how-it-works" class="py-16 sm:py-24 lg:py-32">
   <div class="container-page">
     <div class="mx-auto max-w-2xl text-center" data-reveal>
       <p class="eyebrow">How it works</p>
@@ -30,8 +30,8 @@ const STEPS = [
       <ol class="relative grid gap-8 md:grid-cols-3 md:gap-6">
       {
         STEPS.map((step, index) => (
-          <li data-reveal style={`--reveal-delay:${index * 90}ms`} class="relative grid grid-cols-[3.5rem_1fr] gap-x-5 md:block md:text-center">
-            <span class="relative row-span-2 flex size-14 items-center justify-center rounded-full bg-canvas font-display text-lg font-extrabold text-teal ring-1 ring-line md:mx-auto">
+          <li data-reveal style={`--reveal-delay:${index * 90}ms`} class="relative grid grid-cols-[3.5rem_1fr] gap-x-5 md:block md:rounded-[var(--radius-panel)] md:px-6 md:pb-8 md:text-center">
+            <span class="relative row-span-2 glass flex size-14 items-center justify-center rounded-full font-display text-lg font-extrabold text-teal md:mx-auto">
               {String(index + 1).padStart(2, '0')}
             </span>
             <h3 class="self-end text-lg font-bold text-ink md:mt-6 md:text-xl">{step.title}</h3>
