@@ -1,0 +1,180 @@
+---
+import { Image } from 'astro:assets';
+
+import mark from '@/assets/calnet-mark.png';
+import Icon from '@/components/Icon.astro';
+import { formatReleaseDate, isApkAvailable, isOnPlayStore, LATEST_RELEASE } from '@/data/release';
+import { SITE } from '@/data/site';
+import Layout from '@/layouts/Layout.astro';
+
+const release = LATEST_RELEASE;
+const hasApk = isApkAvailable(release);
+const hasPlay = isOnPlayStore(release);
+
+const INSTALL_STEPS = [
+  { title: 'Download the file', text: 'Tap “Download APK”. Your phone saves CalNet to Downloads.' },
+  { title: 'Allow the install', text: 'Open the file. If asked, allow your browser to install apps (Settings → Install unknown apps).' },
+  { title: 'Open CalNet', text: 'Tap Install, then Open. Create your account and get your daily plan.' },
+];
+
+const DETAILS = [
+  { label: 'Version', value: release.version },
+  { label: 'Released', value: formatReleaseDate(release.releasedAt) },
+  { label: 'Size', value: release.sizeMb ? `${release.sizeMb} MB` : '—' },
+  { label: 'Requires', value: `Android ${release.minAndroid} or later` },
+];
+---
+
+<Layout
+  title="Download"
+  description="Download CalNet for Android. Install the latest version directly from calnet.tech, with step-by-step instructions."
+>
+  <section class="relative overflow-hidden pt-24 pb-16 sm:pt-40 sm:pb-20">
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute -top-20 left-1/2 size-[42rem] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(31_163_92/0.12),transparent)]"
+    >
+    </div>
+    <div class="container-page relative">
+      <div class="mx-auto max-w-2xl text-center" data-reveal>
+        <span class="mx-auto flex size-20 items-center justify-center rounded-[1.6rem] bg-white shadow-lift ring-1 ring-line">
+          <Image src={mark} alt="" width={120} class="w-14" />
+        </span>
+        <h1 class="mt-7 text-[2.1rem] leading-tight font-extrabold text-ink sm:mt-8 sm:text-5xl">Get CalNet for Android</h1>
+        <p class="mt-4 text-lg leading-relaxed text-ink-2">
+          {
+            hasApk
+              ? 'Install the latest version directly from our website. It’s free and takes about a minute.'
+              : 'The first public build is almost ready. Check back soon, or write to us to hear when it’s out.'
+          }
+        </p>
+      </div>
+
+      <div class="mx-auto mt-12 grid max-w-4xl gap-5 md:grid-cols-[1.25fr_1fr]" data-reveal style="--reveal-delay:80ms">
+        <article class="rounded-[var(--radius-panel)] bg-surface p-7 shadow-soft ring-1 ring-line sm:p-8">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <p class="text-xs font-bold tracking-[0.14em] text-ink-3 uppercase">Android app</p>
+              <p class="mt-1 font-display text-2xl font-extrabold text-ink">CalNet {release.version}</p>
+            </div>
+            <span
+              class:list={[
+                'rounded-full px-3 py-1 text-xs font-semibold',
+                hasApk ? 'bg-leaf-soft text-leaf' : 'bg-mist text-ink-2',
+              ]}
+            >
+              {hasApk ? 'Latest' : 'Coming soon'}
+            </span>
+          </div>
+
+          <dl class="mt-6 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-5">
+            {
+              DETAILS.map((detail) => (
+                <div>
+                  <dt class="text-sm text-ink-3">{detail.label}</dt>
+                  <dd class="mt-0.5 font-semibold text-ink">{detail.value}</dd>
+                </div>
+              ))
+            }
+          </dl>
+
+          {
+            hasApk ? (
+              <a
+                href={release.apkUrl}
+                class="group mt-6 flex h-13 w-full items-center justify-center gap-2.5 rounded-full bg-teal font-semibold text-white shadow-[0_6px_18px_-6px_rgb(11_59_68/0.5)] transition-[background-color,box-shadow] duration-200 hover:bg-teal-deep active:scale-[0.99]"
+                rel="noopener"
+              >
+                <Icon name="download" size={20} class="transition-transform duration-200 group-hover:translate-y-0.5" />
+                Download APK
+              </a>
+            ) : (
+              <a
+                href={`mailto:${SITE.contactEmail}?subject=Tell%20me%20when%20CalNet%20is%20available`}
+                class="mt-6 flex h-13 w-full items-center justify-center gap-2.5 rounded-full bg-surface font-semibold text-ink ring-1 ring-line-strong transition-colors duration-200 hover:ring-ink-3"
+              >
+                <Icon name="mail" size={20} />
+                Notify me when it’s ready
+              </a>
+            )
+          }
+          <p class="mt-4 flex items-start gap-2 text-sm text-ink-3">
+            <Icon name="shield" size={16} class="mt-0.5 shrink-0 text-leaf" />
+            Only install CalNet from calnet.tech or Google Play. We never send the app by message.
+          </p>
+        </article>
+
+        <div class="flex flex-col gap-5">
+          <article class="rounded-[var(--radius-panel)] bg-surface p-7 ring-1 ring-line">
+            <p class="text-xs font-bold tracking-[0.14em] text-ink-3 uppercase">Google Play</p>
+            {
+              hasPlay ? (
+                <>
+                  <p class="mt-2 leading-relaxed text-ink-2">Prefer the Play Store? CalNet is available there too.</p>
+                  <a
+                    href={release.playStoreUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-ink px-5 font-semibold text-white transition-colors hover:bg-teal-deep"
+                  >
+                    <Icon name="play" size={16} />
+                    Open in Google Play
+                  </a>
+                </>
+              ) : (
+                <p class="mt-2 leading-relaxed text-ink-2">
+                  Our Play Store listing is on its way. Until then, the APK here is the official version.
+                </p>
+              )
+            }
+          </article>
+          <article class="rounded-[var(--radius-panel)] bg-surface p-7 ring-1 ring-line">
+            <p class="text-xs font-bold tracking-[0.14em] text-ink-3 uppercase">iPhone</p>
+            <p class="mt-2 leading-relaxed text-ink-2">An iPhone version is planned after the Android release.</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="border-t border-line bg-surface py-16 sm:py-24">
+    <div class="container-page grid gap-12 lg:grid-cols-2 lg:gap-14">
+      <div data-reveal>
+        <h2 class="text-2xl font-extrabold text-ink sm:text-3xl">How to install</h2>
+        <ol class="mt-8 space-y-6">
+          {
+            INSTALL_STEPS.map((step, index) => (
+              <li class="flex gap-4">
+                <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-canvas font-display font-extrabold text-teal ring-1 ring-line">
+                  {index + 1}
+                </span>
+                <div>
+                  <h3 class="font-bold text-ink">{step.title}</h3>
+                  <p class="mt-1 leading-relaxed text-ink-2">{step.text}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+      <div data-reveal style="--reveal-delay:80ms">
+        <h2 class="text-2xl font-extrabold text-ink sm:text-3xl">What’s new in {release.version}</h2>
+        <ul class="mt-8 space-y-3.5">
+          {
+            release.notes.map((note) => (
+              <li class="flex gap-3 text-ink">
+                <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-leaf-soft text-leaf">
+                  <Icon name="check" size={14} strokeWidth={2.5} />
+                </span>
+                {note}
+              </li>
+            ))
+          }
+        </ul>
+        <p class="mt-8 text-sm text-ink-3">
+          Need help installing? Email <a href={`mailto:${SITE.supportEmail}`} class="font-semibold text-leaf hover:underline">{SITE.supportEmail}</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+</Layout>

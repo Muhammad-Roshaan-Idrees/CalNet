@@ -1,0 +1,52 @@
+---
+import Icon, { type IconName } from '../Icon.astro';
+
+const PRINCIPLES: { icon: IconName; title: string; text: string }[] = [
+  {
+    icon: 'leaf',
+    title: 'Made for the food you eat',
+    text: 'A food catalogue that includes Pakistani home cooking, not only packaged Western products.',
+  },
+  {
+    icon: 'wifiOff',
+    title: 'Works without internet',
+    text: 'Everything you log is saved on your phone first and syncs on its own when you’re back online.',
+  },
+  {
+    icon: 'shield',
+    title: 'Private by default',
+    text: 'Your health data is yours. Only you can see it, and you can delete your account at any time.',
+  },
+  {
+    icon: 'sync',
+    title: 'Always in step',
+    text: 'Change your weight or goal and your daily targets update with it. Your history stays as it was.',
+  },
+];
+---
+
+<section class="border-y border-line bg-surface py-16 sm:py-24 lg:py-32">
+  <div class="container-page">
+    <div class="max-w-2xl max-sm:text-center" data-reveal>
+      <p class="eyebrow">Why CalNet</p>
+      <h2 class="mt-3 text-[1.85rem] leading-tight font-extrabold text-ink sm:text-[2.6rem] sm:leading-[1.1]">Built around real life.</h2>
+    </div>
+    <div class="mt-10 grid gap-3 sm:mt-14 sm:grid-cols-2 sm:gap-5 lg:grid-cols-4">
+      {
+        PRINCIPLES.map((principle, index) => (
+          <article
+            data-reveal
+            style={`--reveal-delay:${index * 70}ms`}
+            class="group grid grid-cols-[2.75rem_1fr] gap-x-4 rounded-[var(--radius-card)] bg-canvas p-5 ring-1 ring-line transition-[box-shadow,transform,background-color] duration-300 hover:-translate-y-1 hover:bg-surface hover:shadow-lift sm:block sm:p-6"
+          >
+            <span class="row-span-2 flex size-11 items-center justify-center rounded-2xl bg-surface text-leaf ring-1 ring-line transition-colors duration-300 group-hover:bg-leaf-soft group-hover:ring-transparent">
+              <Icon name={principle.icon} size={22} />
+            </span>
+            <h3 class="text-base font-bold text-ink sm:mt-5 sm:text-lg">{principle.title}</h3>
+            <p class="mt-1 text-[0.9375rem] leading-relaxed text-ink-2 sm:mt-2 sm:text-base">{principle.text}</p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>

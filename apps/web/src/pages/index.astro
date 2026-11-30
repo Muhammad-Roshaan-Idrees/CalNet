@@ -1,0 +1,47 @@
+---
+import CtaBand from '@/components/home/CtaBand.astro';
+import Faq from '@/components/home/Faq.astro';
+import Features from '@/components/home/Features.astro';
+import Hero from '@/components/home/Hero.astro';
+import HowItWorks from '@/components/home/HowItWorks.astro';
+import PlanSection from '@/components/home/PlanSection.astro';
+import Principles from '@/components/home/Principles.astro';
+import { FAQ } from '@/data/faq';
+import { LATEST_RELEASE } from '@/data/release';
+import { SITE } from '@/data/site';
+import Layout from '@/layouts/Layout.astro';
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'SoftwareApplication',
+      name: SITE.name,
+      operatingSystem: 'Android',
+      applicationCategory: 'HealthApplication',
+      softwareVersion: LATEST_RELEASE.version,
+      description: SITE.description,
+      url: SITE.url,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'PKR' },
+    },
+    {
+      '@type': 'FAQPage',
+      mainEntity: FAQ.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      })),
+    },
+  ],
+};
+---
+
+<Layout structuredData={structuredData}>
+  <Hero />
+  <Features />
+  <HowItWorks />
+  <PlanSection />
+  <Principles />
+  <Faq />
+  <CtaBand />
+</Layout>

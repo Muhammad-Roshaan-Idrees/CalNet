@@ -1,0 +1,50 @@
+---
+import { Image } from 'astro:assets';
+
+import expertsPhoto from '@/assets/onboarding-experts.jpg';
+
+import Icon from '../Icon.astro';
+import MiniTabBar from './MiniTabBar.astro';
+
+const SLOTS = ['9:30', '10:30', '12:00', '4:00'];
+---
+
+<div class="h-full overflow-hidden px-4 pt-2">
+  <p class="text-[10px] font-semibold tracking-[0.12em] text-ink-3 uppercase">Book a session</p>
+  <h3 class="mt-0.5 text-[20px] font-extrabold text-ink">Experts</h3>
+
+  <div class="mt-3 overflow-hidden rounded-2xl bg-white ring-1 ring-line">
+    <Image src={expertsPhoto} alt="" width={540} class="h-28 w-full object-cover object-[50%_28%]" />
+    <div class="p-3">
+      <div class="flex items-center gap-1.5">
+        <p class="font-display text-[14px] font-bold text-ink">Dr. Amina Riaz</p>
+        <Icon name="shield" size={13} class="text-leaf" />
+      </div>
+      <p class="text-[10.5px] text-ink-2">Clinical nutritionist · 8 yrs</p>
+      <p class="mt-1 text-[10.5px] font-semibold text-carbs">★ 4.9 <span class="font-normal text-ink-3">(120 reviews)</span></p>
+    </div>
+  </div>
+
+  <p class="mt-3.5 text-[11px] font-bold text-ink">Tomorrow</p>
+  <div class="mt-2 grid grid-cols-4 gap-1.5">
+    {
+      SLOTS.map((slot, index) => (
+        <span
+          class:list={[
+            'rounded-lg py-2 text-center text-[10.5px] font-semibold',
+            index === 1 ? 'bg-teal text-white' : 'bg-white text-ink ring-1 ring-line',
+          ]}
+        >
+          {slot}
+        </span>
+      ))
+    }
+  </div>
+  <div class="mt-3 flex items-center justify-between rounded-xl bg-leaf-soft px-3 py-2.5">
+    <span class="flex items-center gap-1.5 text-[10.5px] font-semibold text-leaf">
+      <Icon name="check" size={13} strokeWidth={2.5} /> Video call booked
+    </span>
+    <span class="text-[10px] text-leaf">10:30 AM</span>
+  </div>
+</div>
+<MiniTabBar active="home" />

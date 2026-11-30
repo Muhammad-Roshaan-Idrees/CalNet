@@ -1,0 +1,26 @@
+---
+interface Props {
+  class?: string;
+  label: string;
+}
+const { class: className, label } = Astro.props;
+---
+
+<figure class:list={['relative mx-auto w-[288px] select-none', className]} aria-label={label} role="img">
+  <div class="rounded-[2.9rem] bg-[#10191b] p-[9px] shadow-phone ring-1 ring-black/10">
+    <div class="relative aspect-[9/19.3] overflow-hidden rounded-[2.35rem] bg-canvas">
+      <div class="absolute top-2.5 left-1/2 z-20 h-[22px] w-[84px] -translate-x-1/2 rounded-full bg-[#10191b]" aria-hidden="true"></div>
+      <div class="flex h-full flex-col" aria-hidden="true">
+        <div class="flex h-11 shrink-0 items-end justify-between px-6 pb-1 text-[11px] font-semibold text-ink">
+          <span>9:41</span>
+          <span class="flex items-center gap-1">
+            <span class="h-2 w-3.5 rounded-[2px] bg-ink/80"></span>
+          </span>
+        </div>
+        <div class="relative min-h-0 flex-1">
+          <slot />
+        </div>
+      </div>
+    </div>
+  </div>
+</figure>
