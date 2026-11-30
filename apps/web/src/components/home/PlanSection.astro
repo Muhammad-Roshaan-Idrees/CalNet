@@ -18,14 +18,14 @@ const POINTS = [
 ];
 ---
 
-<section class="py-24 sm:py-32">
-  <div class="container-page grid items-center gap-16 lg:grid-cols-2">
+<section class="py-16 sm:py-24 lg:py-32">
+  <div class="container-page grid items-center gap-12 lg:grid-cols-2 lg:gap-16">
     <div data-reveal>
       <p class="eyebrow">Your plan</p>
-      <h2 class="mt-3 text-3xl font-extrabold text-ink sm:text-[2.6rem] sm:leading-[1.1]">
+      <h2 class="mt-3 text-[1.85rem] leading-tight font-extrabold text-ink sm:text-[2.6rem] sm:leading-[1.1]">
         No guesswork. Your numbers, calculated for you.
       </h2>
-      <p class="mt-5 max-w-lg text-lg leading-relaxed text-ink-2">
+      <p class="mt-5 max-w-lg text-[1.0625rem] leading-relaxed text-ink-2 sm:text-lg">
         You shouldn’t need to know how many calories you need. CalNet works it out from your details and shows exactly how
         it got there.
       </p>
@@ -50,20 +50,20 @@ const POINTS = [
       >
       </div>
       <!-- The same plan card a new user sees at the end of setup. -->
-      <article class="relative mx-auto max-w-md rounded-[var(--radius-panel)] bg-surface p-7 shadow-lift ring-1 ring-line" aria-label="Example daily plan">
+      <article class="relative mx-auto max-w-md rounded-[var(--radius-panel)] bg-surface p-5 shadow-lift ring-1 ring-line sm:p-7" aria-label="Example daily plan">
         <p class="text-xs font-bold tracking-[0.14em] text-ink-3 uppercase">Recommended for you</p>
         <p class="mt-2 flex items-baseline gap-2">
-          <span class="font-display text-5xl font-extrabold tracking-tight text-ink tabular-nums">1,370</span>
+          <span class="font-display text-[2.75rem] leading-none font-extrabold tracking-tight text-ink tabular-nums sm:text-5xl">1,370</span>
           <span class="text-ink-2">kcal a day</span>
         </p>
-        <div class="mt-6 grid grid-cols-3 gap-3">
+        <div class="mt-6 grid grid-cols-3 gap-2 sm:gap-3">
           {
             MACROS.map((macro) => (
-              <div class="rounded-2xl bg-mist p-4">
+              <div class="rounded-2xl bg-mist p-3 sm:p-4">
                 <span class={`block size-2 rounded-full ${macro.color}`} />
                 <p class="mt-3 text-sm text-ink-2">{macro.label}</p>
-                <p class="font-display text-xl font-bold text-ink tabular-nums">{macro.grams} g</p>
-                <p class="text-xs text-ink-3 tabular-nums">{macro.share}% of kcal</p>
+                <p class="font-display text-lg font-bold whitespace-nowrap text-ink tabular-nums sm:text-xl">{macro.grams} g</p>
+                <p class="text-[0.6875rem] text-ink-3 tabular-nums sm:text-xs">{macro.share}% of kcal</p>
               </div>
             ))
           }

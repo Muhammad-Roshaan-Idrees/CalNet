@@ -4,7 +4,7 @@ import Icon, { type IconName } from './Icon.astro';
 interface Props {
   href: string;
   variant?: 'primary' | 'secondary' | 'ghost' | 'light';
-  size?: 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg';
   icon?: IconName;
   iconPosition?: 'start' | 'end';
   class?: string;
@@ -27,7 +27,11 @@ const {
 
 const base =
   'group inline-flex items-center justify-center gap-2 rounded-full font-semibold whitespace-nowrap transition-[background-color,box-shadow,transform,color] duration-200 ease-out active:scale-[0.98]';
-const sizes = { md: 'h-11 px-5 text-[0.9375rem]', lg: 'h-13 px-7 text-base' };
+const sizes = {
+  sm: 'h-9 px-4 text-sm',
+  md: 'h-11 px-5 text-[0.9375rem]',
+  lg: 'h-13 px-7 text-base',
+};
 const variants = {
   primary: 'bg-teal text-white shadow-[0_6px_18px_-6px_rgb(11_59_68/0.5)] hover:bg-teal-deep hover:shadow-[0_10px_24px_-8px_rgb(11_59_68/0.55)]',
   secondary: 'bg-surface text-ink ring-1 ring-line-strong hover:ring-ink-3 hover:bg-white',

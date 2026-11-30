@@ -38,47 +38,70 @@ function initMobileMenu(): void {
   });
 }
 
-/** Feature tabs: an accessible tablist that swaps the screen shown in the phone. */
+/**
+ * Feature tabs. A section may have more than one tablist (a pill switcher on phones, a card
+ * list on desktop); they stay in sync because selection is by feature id, not by position.
+ */
 function initFeatureTabs(): void {
   document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((root) => {
-    const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const allTabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
     const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-tab-panel]'));
 
-    const select = (index: number, focus = false) => {
-      tabs.forEach((tab, at) => {
-        const isSelected = at === index;
+    const select = (id: string) => {
+      allTabs.forEach((tab) => {
+        const isSelected = tab.dataset.tab === id;
         tab.setAttribute('aria-selected', String(isSelected));
         tab.tabIndex = isSelected ? 0 : -1;
-        if (isSelected && focus) tab.focus();
       });
       panels.forEach((panel) => {
-        const isSelected = panel.dataset.tabPanel === tabs[index]?.dataset.tab;
+        const isSelected = panel.dataset.tabPanel === id;
         panel.toggleAttribute('data-active', isSelected);
         panel.setAttribute('aria-hidden', String(!isSelected));
       });
     };
 
-    tabs.forEach((tab, index) => {
-      tab.addEventListener('click', () => select(index));
-      tab.addEventListener('keydown', (event) => {
-        const last = tabs.length - 1;
-        const next =
-          event.key === 'ArrowDown' || event.key === 'ArrowRight'
-            ? (index + 1) % tabs.length
-            : event.key === 'ArrowUp' || event.key === 'ArrowLeft'
-              ? (index - 1 + tabs.length) % tabs.length
-              : event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? last
-                  : -1;
-        if (next >= 0) {
+    root.querySelectorAll<HTMLElement>('[role="tablist"]').forEach((list) => {
+      const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => select(tab.dataset.tab ?? ''));
+        tab.addEventListener('keydown', (event) => {
+          const keys: Record<string, number> = {
+            ArrowRight: (index + 1) % tabs.length,
+            ArrowDown: (index + 1) % tabs.length,
+            ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+            ArrowUp: (index - 1 + tabs.length) % tabs.length,
+            Home: 0,
+            End: tabs.length - 1,
+          };
+          const next = keys[event.key];
+          if (next === undefined) return;
           event.preventDefault();
-          select(next, true);
-        }
+          select(tabs[next].dataset.tab ?? '');
+          tabs[next].focus();
+        });
       });
     });
   });
+}
+
+/** Highlights the header link of the section being read. */
+function initActiveNav(): void {
+  const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
+  const sections = links
+    .map((link) => document.getElementById(link.hash.slice(1)))
+    .filter((section): section is HTMLElement => section !== null);
+  if (sections.length === 0 || !('IntersectionObserver' in window)) return;
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        links.forEach((link) => link.setAttribute('aria-current', String(link.hash === `#${entry.target.id}`)));
+      });
+    },
+    { rootMargin: '-45% 0px -50% 0px' },
+  );
+  sections.forEach((section) => observer.observe(section));
 }
 
 function initReveal(): void {
@@ -103,4 +126,5 @@ function initReveal(): void {
 initHeader();
 initMobileMenu();
 initFeatureTabs();
+initActiveNav();
 initReveal();

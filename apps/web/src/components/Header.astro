@@ -12,9 +12,9 @@ import Icon from './Icon.astro';
   data-header
   class="fixed inset-x-0 top-0 z-50 border-b border-transparent transition-[background-color,border-color,backdrop-filter] duration-300 data-[scrolled=true]:border-line/80 data-[scrolled=true]:bg-canvas/80 data-[scrolled=true]:backdrop-blur-xl"
 >
-  <nav class="container-page flex h-[4.5rem] items-center justify-between" aria-label="Main">
+  <nav class="container-page flex h-16 items-center justify-between sm:h-[4.5rem]" aria-label="Main">
     <a href="/" class="-ml-1 flex items-center rounded-lg p-1" aria-label="CalNet home">
-      <Image src={logo} alt="CalNet" height={36} densities={[1, 2]} class="h-9 w-auto" loading="eager" />
+      <Image src={logo} alt="CalNet" height={36} densities={[1, 2]} class="h-8 w-auto sm:h-9" loading="eager" />
     </a>
 
     <ul class="hidden items-center gap-1 md:flex">
@@ -23,7 +23,8 @@ import Icon from './Icon.astro';
           <li>
             <a
               href={link.href}
-              class="rounded-full px-4 py-2 text-[0.9375rem] font-medium text-ink-2 transition-colors duration-200 hover:bg-mist hover:text-ink"
+              data-nav-link
+              class="rounded-full px-4 py-2 text-[0.9375rem] font-medium text-ink-2 transition-colors duration-200 hover:bg-mist hover:text-ink aria-[current=true]:bg-mist aria-[current=true]:text-ink"
             >
               {link.label}
             </a>
@@ -33,7 +34,8 @@ import Icon from './Icon.astro';
     </ul>
 
     <div class="flex items-center gap-2">
-      <Button href="/download" icon="download" iconPosition="start">Get the app</Button>
+      <Button href="/download" icon="download" iconPosition="start" size="sm" class="sm:hidden">Get the app</Button>
+      <Button href="/download" icon="download" iconPosition="start" class="max-sm:hidden">Get the app</Button>
       <button
         type="button"
         data-menu-toggle
