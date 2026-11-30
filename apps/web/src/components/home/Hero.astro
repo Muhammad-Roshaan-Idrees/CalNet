@@ -1,0 +1,91 @@
+---
+import Button from '../Button.astro';
+import DownloadButtons from '../DownloadButtons.astro';
+import Icon from '../Icon.astro';
+import NutritionScreen from '../phone/NutritionScreen.astro';
+import PhoneFrame from '../phone/PhoneFrame.astro';
+
+const POINTS = ['Free to use', 'Works offline', 'Pakistani foods included'];
+---
+
+<section class="relative overflow-hidden pt-28 pb-20 sm:pt-36 lg:pb-28">
+  <!-- A quiet wash of brand colour behind the phone. -->
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute top-24 -right-40 size-[44rem] rounded-full bg-[radial-gradient(closest-side,rgb(31_163_92/0.13),transparent)] lg:-right-20"
+  >
+  </div>
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute -top-40 -left-40 size-[30rem] rounded-full bg-[radial-gradient(closest-side,rgb(11_59_68/0.06),transparent)]"
+  >
+  </div>
+
+  <div class="container-page relative grid items-center gap-16 lg:grid-cols-[1.08fr_0.92fr]">
+    <div>
+      <p data-reveal class="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1.5 text-[0.8125rem] font-semibold text-ink-2 ring-1 ring-line">
+        <span class="size-1.5 rounded-full bg-leaf-bright"></span>
+        Nutrition · Fitness · Expert care
+      </p>
+      <h1
+        data-reveal
+        style="--reveal-delay:60ms"
+        class="mt-6 text-[2.6rem] leading-[1.05] font-extrabold text-ink sm:text-[3.6rem] lg:text-[4.1rem]"
+      >
+        Know what to eat. <span class="text-leaf">Train with a plan.</span>
+      </h1>
+      <p data-reveal style="--reveal-delay:120ms" class="mt-6 max-w-xl text-lg leading-relaxed text-ink-2">
+        CalNet works out your daily calories and macros from your body and goals, then helps you log meals and
+        workouts in seconds, online or off.
+      </p>
+      <div data-reveal style="--reveal-delay:180ms" class="mt-9 flex flex-wrap items-center gap-3">
+        <DownloadButtons />
+        <Button href="#how-it-works" variant="ghost" icon="arrowRight">How it works</Button>
+      </div>
+      <ul data-reveal style="--reveal-delay:240ms" class="mt-10 flex flex-wrap gap-x-6 gap-y-2">
+        {
+          POINTS.map((point) => (
+            <li class="flex items-center gap-2 text-[0.9375rem] text-ink-2">
+              <span class="flex size-5 items-center justify-center rounded-full bg-leaf-soft text-leaf">
+                <Icon name="check" size={13} strokeWidth={2.5} />
+              </span>
+              {point}
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <div class="relative mx-auto w-full max-w-[26rem]" data-reveal style="--reveal-delay:120ms">
+      <PhoneFrame label="The CalNet app showing today's calories, macros and meals">
+        <NutritionScreen />
+      </PhoneFrame>
+
+      <!-- Two floating cards, echoing moments from the app. -->
+      <div
+        aria-hidden="true"
+        class="absolute top-24 -left-2 hidden items-center gap-3 rounded-2xl bg-white/95 py-3 pr-5 pl-3 shadow-lift ring-1 ring-line backdrop-blur sm:flex lg:-left-12"
+      >
+        <span class="flex size-10 items-center justify-center rounded-xl bg-leaf-soft text-leaf">
+          <Icon name="target" size={20} />
+        </span>
+        <span>
+          <span class="block text-xs text-ink-3">Daily target</span>
+          <span class="block font-display text-[0.9375rem] font-bold text-ink">2,200 kcal</span>
+        </span>
+      </div>
+      <div
+        aria-hidden="true"
+        class="absolute -right-2 bottom-32 hidden items-center gap-3 rounded-2xl bg-white/95 py-3 pr-5 pl-3 shadow-lift ring-1 ring-line backdrop-blur sm:flex lg:-right-10"
+      >
+        <span class="flex size-10 items-center justify-center rounded-xl bg-teal-soft text-teal">
+          <Icon name="dumbbell" size={20} />
+        </span>
+        <span>
+          <span class="block text-xs text-ink-3">Workout logged</span>
+          <span class="block font-display text-[0.9375rem] font-bold text-ink">Push day · 45 min</span>
+        </span>
+      </div>
+    </div>
+  </div>
+</section>

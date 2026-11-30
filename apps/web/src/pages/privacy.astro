@@ -1,0 +1,92 @@
+---
+import { SITE } from '@/data/site';
+import LegalLayout from '@/layouts/LegalLayout.astro';
+---
+
+<LegalLayout
+  title="Privacy policy"
+  description="How CalNet collects, uses and protects your personal and health information."
+  updatedAt="2026-11-30"
+>
+  <p>
+    CalNet (“we”, “us”) helps you manage nutrition and fitness. This policy explains what information the CalNet app and
+    calnet.tech collect, why, and the choices you have. We keep it short and plain on purpose.
+  </p>
+
+  <h2>Information we collect</h2>
+  <h3>When you create an account</h3>
+  <ul>
+    <li>Your name, email address and a password (stored only as a secure hash by our authentication provider).</li>
+  </ul>
+  <h3>When you set up your profile</h3>
+  <ul>
+    <li>Date of birth, sex, height, weight, activity level and goal, used to calculate your daily targets.</li>
+    <li>Optional details you choose to add: gender, phone number, country, city and a profile photo.</li>
+    <li>Your settings, such as measurement units, appearance and notification choices.</li>
+  </ul>
+  <h3>When you use the app</h3>
+  <ul>
+    <li>The meals, workouts and body measurements you record, so you can see your progress over time.</li>
+  </ul>
+  <p>
+    We do not use advertising trackers, and we do not collect your contacts, location or photos other than the profile
+    photo you choose to upload.
+  </p>
+
+  <h2>How we use your information</h2>
+  <ul>
+    <li>To run your account and keep you signed in securely.</li>
+    <li>To calculate your calorie and macro targets and show your progress.</li>
+    <li>To send account emails, such as verification and password-reset codes.</li>
+    <li>To keep the service safe, for example by limiting repeated failed sign-in attempts.</li>
+  </ul>
+  <p>We never sell your personal or health information.</p>
+
+  <h2>Where your information is stored</h2>
+  <p>
+    Your data is stored with Supabase, our database and authentication provider, and protected so that only your account can
+    read it. The app also keeps a copy on your phone so it works offline; it syncs with our servers when you’re connected.
+  </p>
+
+  <h2>Sharing with experts</h2>
+  <p>
+    When expert consultations become available, an expert will only see the information you choose to share for a booked
+    consultation, and only for a limited time. You can withdraw that permission at any time.
+  </p>
+
+  <h2>How long we keep it</h2>
+  <p>
+    We keep your information while your account is active. Accounts that are never verified are deleted after 7 days. When
+    you delete your account, your profile, preferences and history are deleted. Records we are required to keep by law,
+    such as payment records, are kept only as long as required and anonymised where possible.
+  </p>
+
+  <h2>Your choices and rights</h2>
+  <ul>
+    <li>View and update your profile at any time in the app.</li>
+    <li>Change your notification preferences in Profile → Preferences.</li>
+    <li>Delete your account permanently in Profile → Delete account.</li>
+    <li>Ask us for a copy of your data, or for help with any of the above, by email.</li>
+  </ul>
+
+  <h2>Children</h2>
+  <p>CalNet is intended for people aged 13 and over. We do not knowingly collect information from children under 13.</p>
+
+  <h2>Security</h2>
+  <p>
+    Data is encrypted in transit, access is restricted to your own account, and sign-in is protected against repeated
+    attempts. No system is perfectly secure, but we work to protect your information and will tell you if a breach affects
+    you.
+  </p>
+
+  <h2>Changes to this policy</h2>
+  <p>
+    If we change this policy, we’ll update the date above and, for significant changes, let you know in the app before they
+    take effect.
+  </p>
+
+  <h2>Contact</h2>
+  <p>
+    Questions about privacy? Email <a href={`mailto:${SITE.privacyEmail}`}>{SITE.privacyEmail}</a>.
+  </p>
+</LegalLayout>

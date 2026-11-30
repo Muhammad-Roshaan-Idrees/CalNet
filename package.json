@@ -1,12 +1,14 @@
 {
   "name": "calnet",
   "private": true,
-  "description": "CalNet: nutrition and fitness tracking. Mobile app (Expo) and admin panel (React + Vite).",
+  "description": "CalNet: nutrition and fitness tracking. Mobile app (Expo), admin panel (React + Vite) and website (Astro).",
   "scripts": {
-    "install:all": "npm --prefix apps/mobile install && npm --prefix apps/admin install",
+    "install:all": "npm --prefix apps/mobile install && npm --prefix apps/admin install && npm --prefix apps/web install",
     "mobile": "npm --prefix apps/mobile start",
     "admin": "npm --prefix apps/admin run dev",
     "lint": "npm --prefix apps/mobile run lint && npm --prefix apps/admin run lint",
-    "typecheck": "npm --prefix apps/mobile run typecheck && npm --prefix apps/admin run typecheck"
+    "typecheck": "npm --prefix apps/mobile run typecheck && npm --prefix apps/admin run typecheck",
+    "web": "npm --prefix apps/web run dev",
+    "build:web": "npm --prefix apps/web run build"
   }
 }

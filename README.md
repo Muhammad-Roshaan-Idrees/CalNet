@@ -8,7 +8,8 @@ CalNet helps users manage nutrition and fitness in one place: it calculates dail
 calnet/
   apps/
     mobile/     user app: Expo + React Native + Expo Router
-    admin/      admin panel: React + Vite + shadcn/ui + TanStack Query
+    admin/      admin panel: React + Vite + shadcn/ui + TanStack Query (admin.calnet.tech)
+    web/        public website: Astro + Tailwind (calnet.tech)
   supabase/     SQL migrations and email templates (run in the Supabase dashboard)
   docs/         setup guides (auth-setup.md: Supabase settings, APK builds, test checklist)
   .claude/      Claude Code project settings
@@ -21,6 +22,7 @@ Each app is independent: its own `package.json`, lockfile, `.env.example` and RE
 | --- | --- |
 | Mobile | [apps/mobile/README.md](apps/mobile/README.md) |
 | Admin | [apps/admin/README.md](apps/admin/README.md), [apps/admin/CONVENTIONS.md](apps/admin/CONVENTIONS.md) |
+| Website | [apps/web/README.md](apps/web/README.md), [docs/website-deploy.md](docs/website-deploy.md) |
 
 ## Quick start
 
@@ -28,6 +30,7 @@ Each app is independent: its own `package.json`, lockfile, `.env.example` and RE
 npm run install:all   # installs both apps
 npm run mobile        # Expo dev server
 npm run admin         # admin panel at http://localhost:5173
+npm run web           # website at http://localhost:4321
 npm run lint
 npm run typecheck
 ```

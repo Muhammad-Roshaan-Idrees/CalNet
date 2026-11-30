@@ -1,0 +1,52 @@
+---
+import Icon, { type IconName } from '../Icon.astro';
+
+const PRINCIPLES: { icon: IconName; title: string; text: string }[] = [
+  {
+    icon: 'leaf',
+    title: 'Made for the food you eat',
+    text: 'A food catalogue that includes Pakistani home cooking, not only packaged Western products.',
+  },
+  {
+    icon: 'wifiOff',
+    title: 'Works without internet',
+    text: 'Everything you log is saved on your phone first and syncs on its own when you’re back online.',
+  },
+  {
+    icon: 'shield',
+    title: 'Private by default',
+    text: 'Your health data is yours. Only you can see it, and you can delete your account at any time.',
+  },
+  {
+    icon: 'sync',
+    title: 'Always in step',
+    text: 'Change your weight or goal and your daily targets update with it. Your history stays as it was.',
+  },
+];
+---
+
+<section class="border-y border-line bg-surface py-24 sm:py-32">
+  <div class="container-page">
+    <div class="max-w-2xl" data-reveal>
+      <p class="eyebrow">Why CalNet</p>
+      <h2 class="mt-3 text-3xl font-extrabold text-ink sm:text-[2.6rem] sm:leading-[1.1]">Built around real life.</h2>
+    </div>
+    <div class="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {
+        PRINCIPLES.map((principle, index) => (
+          <article
+            data-reveal
+            style={`--reveal-delay:${index * 70}ms`}
+            class="group rounded-[var(--radius-card)] bg-canvas p-6 ring-1 ring-line transition-[box-shadow,transform,background-color] duration-300 hover:-translate-y-1 hover:bg-surface hover:shadow-lift"
+          >
+            <span class="flex size-11 items-center justify-center rounded-2xl bg-surface text-leaf ring-1 ring-line transition-colors duration-300 group-hover:bg-leaf-soft group-hover:ring-transparent">
+              <Icon name={principle.icon} size={22} />
+            </span>
+            <h3 class="mt-5 text-lg font-bold text-ink">{principle.title}</h3>
+            <p class="mt-2 leading-relaxed text-ink-2">{principle.text}</p>
+          </article>
+        ))
+      }
+    </div>
+  </div>
+</section>

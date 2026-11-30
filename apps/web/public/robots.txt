@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://calnet.tech/sitemap-index.xml
