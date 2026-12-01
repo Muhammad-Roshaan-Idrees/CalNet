@@ -15,7 +15,7 @@ npm run typecheck
 npm test               # unit tests (Jest)
 ```
 
-First-time Supabase setup, SQL, email templates, APK builds and the test checklist: [docs/auth-setup.md](../../docs/auth-setup.md).
+First-time Supabase setup (SQL migrations, email templates): [supabase/README.md](../../supabase/README.md).
 
 ## Folder structure
 

@@ -1,26 +1,19 @@
-import {
-  keepPreviousData,
-  queryOptions,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
-import { activityKeys } from "@/features/activity/api/activity-queries"
 import {
   createFood,
   deleteFood,
-  getFoodStats,
   listFoods,
+  setFoodPublished,
   updateFood,
   type FoodListParams,
 } from "@/features/foods/api/foods-api"
-import type { FoodFormValues } from "@/features/foods/food-schema"
+import type { Food, FoodFormValues } from "@/features/foods/food-schema"
 
 export const foodKeys = {
   all: ["foods"] as const,
   list: (params: FoodListParams) => [...foodKeys.all, "list", params] as const,
-  stats: () => [...foodKeys.all, "stats"] as const,
 }
 
 export function foodListQuery(params: FoodListParams) {
@@ -31,42 +24,48 @@ export function foodListQuery(params: FoodListParams) {
   })
 }
 
-export function foodStatsQuery() {
-  return queryOptions({ queryKey: foodKeys.stats(), queryFn: getFoodStats })
-}
-
 function useInvalidateFoods() {
   const queryClient = useQueryClient()
-
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: foodKeys.all }),
-      queryClient.invalidateQueries({ queryKey: activityKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ["activity"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
     ])
 }
 
 export function useSaveFood() {
-  const invalidateFoods = useInvalidateFoods()
-
+  const invalidate = useInvalidateFoods()
   return useMutation({
     mutationFn: ({ foodId, values }: { foodId?: string; values: FoodFormValues }) =>
       foodId ? updateFood(foodId, values) : createFood(values),
     onSuccess: (food, { foodId }) => {
-      toast.success(foodId ? `Saved ${food.name}.` : `Added ${food.name} to the catalogue.`)
-      return invalidateFoods()
+      toast.success(foodId ? `Saved ${food.name}.` : `Added ${food.name}${food.isPublished ? "" : " as a draft"}.`)
+      return invalidate()
+    },
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+export function useSetFoodPublished() {
+  const invalidate = useInvalidateFoods()
+  return useMutation({
+    mutationFn: ({ food, isPublished }: { food: Food; isPublished: boolean }) => setFoodPublished(food.id, isPublished),
+    onSuccess: (_, { food, isPublished }) => {
+      toast.success(isPublished ? `${food.name} is live in the app.` : `${food.name} is hidden from the app.`)
+      return invalidate()
     },
     onError: (error) => toast.error(error.message),
   })
 }
 
 export function useDeleteFood() {
-  const invalidateFoods = useInvalidateFoods()
-
+  const invalidate = useInvalidateFoods()
   return useMutation({
-    mutationFn: deleteFood,
-    onSuccess: (food) => {
+    mutationFn: (food: Food) => deleteFood(food.id),
+    onSuccess: (_, food) => {
       toast.success(`Deleted ${food.name}.`)
-      return invalidateFoods()
+      return invalidate()
     },
     onError: (error) => toast.error(error.message),
   })

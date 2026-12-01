@@ -12,7 +12,7 @@ describe('toAuthError', () => {
     ['weak_password', 'weak-password'],
     ['same_password', 'same-password'],
     ['otp_expired', 'invalid-code'],
-    ['user_banned', 'locked'],
+    ['user_banned', 'suspended'],
   ])('maps Supabase code %s to %s', (code, expected) => {
     const error = toAuthError({ name: 'AuthApiError', code, status: 400, message: 'x' });
     expect(error).toBeInstanceOf(AuthError);

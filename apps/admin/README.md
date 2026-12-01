@@ -1,46 +1,69 @@
 # CalNet Admin
 
-The admin console (CMS) for the CalNet apps. Admins use it to manage users, the Pakistani food catalogue, the admin team, and to review the activity log.
+The admin console for CalNet, served at **admin.calnet.tech** (reachable by URL only; the public site doesn't link to it). Admins manage users, the food and exercise catalogues, the app release offered on calnet.tech, the site settings and the admin team, and can review every change in the activity log.
 
-> **Status:** UI and data flow are complete on **fake in-memory data**. Each feature's `api/*-api.ts` file is the only place that needs to change when Supabase is connected.
+All data comes from Supabase. The rules (who may see or change what) are enforced by the database in [`supabase/migrations/0005_admin_panel.sql`](../../supabase/migrations/0005_admin_panel.sql); this website only hides what a person can't use. See [`supabase/README.md`](../../supabase/README.md) for the one-time setup and the access levels.
 
 ## Stack
 
 | Concern | Library |
 | --- | --- |
 | Build | Vite + React 19 + TypeScript |
-| UI | Tailwind CSS v4, shadcn/ui (only the components in use; add more with `npx shadcn add <name>`), `sidebar-07` layout block |
-| Routing | React Router (data router, lazy-loaded routes) |
+| Data | `@supabase/supabase-js` (publishable key only) |
+| UI | Tailwind CSS v4, shadcn/ui, `sidebar-07` layout block |
+| Routing | React Router (data router, lazy-loaded routes, signed-in guard) |
 | Server state | TanStack Query (+ Devtools in dev) |
-| Forms | React Hook Form + Zod (`@hookform/resolvers/zod`) with shadcn `Field` |
+| Forms | React Hook Form + Zod with shadcn `Field` |
 | Charts | Recharts via shadcn `chart` |
-| Theme | `next-themes` (light/dark), Forest & Sage palette shared with `apps/mobile` |
+| Theme | `next-themes` (light default, dark), Deep Teal & Leaf palette shared with the app and calnet.tech |
 
 ## Getting started
 
 ```bash
-cp .env.example .env   # fill in the Supabase values (not read yet: the app still uses mocks)
+cp .env.example .env   # VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY (publishable key)
 npm install
-npm run dev        # http://localhost:5173
+npm run dev            # http://localhost:5173
 npm run lint
 npm run typecheck
 npm run build
 ```
 
-Sign in at `/sign-in` with any email and a 12+ character password (demo only).
+Sign in with a CalNet account that is on the admin team (see `supabase/README.md` → Admin panel setup). Anyone else is refused, and an admin who is disabled or removed loses access the next time a page loads.
+
+## Access levels
+
+| | Viewer | Editor | Super admin |
+| --- | :-: | :-: | :-: |
+| View and monitor everything, export CSV | ✓ | ✓ | ✓ |
+| Edit catalogue, suspend users, releases, site settings | | ✓ | ✓ |
+| Manage the admin team | | | ✓ |
+
+Viewers open the same forms in read-only mode. The header always shows the signed-in access level.
 
 ## Screens
 
-| Route | Screen | What it shows |
+| Route | Screen | What it does |
 | --- | --- | --- |
-| `/` | Dashboard | KPIs, 30-day sign-ups, goal breakdown, recent activity, drafts to review |
-| `/users` | Users | Search, role/status filters, edit sheet, suspend/reactivate |
-| `/foods` | Food catalogue | Search (English/Urdu), category + status filters, add/edit sheet, delete |
-| `/activity` | Activity log | Every admin change grouped by day, filter by area |
-| `/team` | Admin team | Viewer/Editor/Root access levels, invite dialog |
-| `/sign-in` | Sign in | Zod-validated form (mock auth) |
+| `/` | Dashboard | Users, weekly sign-ups, finished setups, live catalogue, 30-day chart, goals, recent activity, current release |
+| `/users` | Users | Search, status filter (active, setup not finished, email not verified, suspended), details, suspend/restore with a reason, CSV |
+| `/foods` | Food catalogue | Per-100 g nutrition with several servings, English/Urdu search, drafts, publish/unpublish, delete, CSV |
+| `/exercises` | Exercise library | Muscle group, equipment, level, MET, steps, drafts, publish/unpublish, delete, CSV |
+| `/releases` | App releases | Version, date, APK upload or link, size, Android version, Play Store link, notes; newest published is live on calnet.tech |
+| `/settings` | Site settings | Contact, support and privacy emails, optional announcement banner on calnet.tech |
+| `/activity` | Activity log | Every admin change, grouped by day, filter by area, CSV |
+| `/team` | Admin team | Add by email, change level, disable/enable, remove |
+| `/sign-in` | Sign in | Email and password; non-admins are refused |
 
 Filters, search and page number live in the URL, so filtered views can be bookmarked and shared.
+
+## Deploy (Vercel, admin.calnet.tech)
+
+1. New Vercel project from this repository, **Root Directory `apps/admin`** (framework: Vite).
+2. Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the publishable key, same values as the app).
+3. Add the domain `admin.calnet.tech` (a CNAME record at your DNS provider, as Vercel shows).
+4. Supabase → Authentication → URL Configuration: no change needed (the console signs in with email and password).
+
+`vercel.json` adds the single-page-app rewrite and strict security headers (CSP allows only this site and `*.supabase.co`), and tells search engines not to index the console.
 
 ## Folder structure
 
@@ -49,24 +72,16 @@ src/
   app/                 router, providers, QueryClient
   components/
     ui/                shadcn/ui (generated, do not hand-edit)
-    layout/            sidebar-07 shell, header, page header, error page
-    data-table/        search, filters, pagination, skeleton/empty rows
+    layout/            sidebar shell, guard, role badge, page header, error page
+    data-table/        search, filters, pagination, export, skeleton/empty/error states
+    form/              text, number, select and switch fields for React Hook Form
   features/<feature>/
-    <feature>-schema.ts   zod schemas, types, labels
-    api/<feature>-api.ts  data access (mock today, Supabase later)
+    <feature>-schema.ts       types, zod schemas, labels
+    api/<feature>-api.ts      Supabase calls, row mapping
     api/<feature>-queries.ts  query keys, queryOptions, mutations
-    components/          feature components
-    pages/               route screens
+    components/ pages/
   hooks/               shared hooks
-  lib/                 formatting, pagination, mock latency
-  mocks/               deterministic fake data
+  lib/                 supabase client, error messages, CSV, formatting, pagination
 ```
-
-## Connecting Supabase
-
-1. Add `@supabase/supabase-js` and a `src/lib/supabase-client.ts`.
-2. Rewrite the functions in each `features/*/api/*-api.ts` (look for `TODO(supabase)`); keep the same signatures and return types, and the pages, hooks and forms keep working.
-3. Replace the mock `signIn` in `features/auth/pages/sign-in-page.tsx` and add a session check loader on the shell route in `app/router.tsx`.
-4. Delete `src/mocks/` and `src/lib/mock-latency.ts`.
 
 See [CONVENTIONS.md](CONVENTIONS.md) for naming and code rules.

@@ -3,6 +3,7 @@ import { Link, Outlet, useMatches } from "react-router"
 
 import type { RouteHandle } from "@/app/router"
 import { AppSidebar } from "@/components/layout/app-sidebar"
+import { RoleBadge } from "@/components/layout/role-badge"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import {
   Breadcrumb,
@@ -47,14 +48,15 @@ export function AppShell() {
   return (
     <SidebarProvider>
       <AppSidebar />
-      <SidebarInset>
+      <SidebarInset className="min-w-0">
         <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background/90 backdrop-blur-sm transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-12">
           <div className="flex flex-1 items-center gap-2 px-4">
             <SidebarTrigger className="-ml-1" />
             <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
             <RouteBreadcrumbs />
           </div>
-          <div className="px-4">
+          <div className="flex items-center gap-2 px-4">
+            <RoleBadge />
             <ThemeToggle />
           </div>
         </header>

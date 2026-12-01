@@ -1,25 +1,11 @@
-import {
-  keepPreviousData,
-  queryOptions,
-  useMutation,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
-import { activityKeys } from "@/features/activity/api/activity-queries"
-import {
-  getUserStats,
-  listUsers,
-  setUserSuspended,
-  updateUser,
-  type UserListParams,
-} from "@/features/users/api/users-api"
-import type { UserUpdateInput } from "@/features/users/user-schema"
+import { listUsers, setUserSuspended, type UserListParams } from "@/features/users/api/users-api"
 
 export const userKeys = {
   all: ["users"] as const,
   list: (params: UserListParams) => [...userKeys.all, "list", params] as const,
-  stats: () => [...userKeys.all, "stats"] as const,
 }
 
 export function userListQuery(params: UserListParams) {
@@ -30,47 +16,19 @@ export function userListQuery(params: UserListParams) {
   })
 }
 
-export function userStatsQuery() {
-  return queryOptions({ queryKey: userKeys.stats(), queryFn: getUserStats })
-}
-
-function useInvalidateUsers() {
+export function useSetUserSuspended() {
   const queryClient = useQueryClient()
 
-  return () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: userKeys.all }),
-      queryClient.invalidateQueries({ queryKey: activityKeys.all }),
-    ])
-}
-
-export function useUpdateUser() {
-  const invalidateUsers = useInvalidateUsers()
-
   return useMutation({
-    mutationFn: ({ userId, changes }: { userId: string; changes: UserUpdateInput }) =>
-      updateUser(userId, changes),
-    onSuccess: (user) => {
-      toast.success(`Saved changes to ${user.fullName}.`)
-      return invalidateUsers()
-    },
-    onError: (error) => toast.error(error.message),
-  })
-}
-
-export function useSetUserSuspended() {
-  const invalidateUsers = useInvalidateUsers()
-
-  return useMutation({
-    mutationFn: ({ userId, suspended }: { userId: string; suspended: boolean }) =>
-      setUserSuspended(userId, suspended),
-    onSuccess: (user) => {
-      toast.success(
-        user.status === "suspended"
-          ? `${user.fullName} is suspended and can't sign in.`
-          : `${user.fullName} can sign in again.`
-      )
-      return invalidateUsers()
+    mutationFn: ({ userId, suspend, reason }: { userId: string; suspend: boolean; reason?: string; name: string }) =>
+      setUserSuspended(userId, suspend, reason),
+    onSuccess: (_, { suspend, name }) => {
+      toast.success(suspend ? `${name} is suspended and signed out everywhere.` : `${name} can sign in again.`)
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: userKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["activity"] }),
+      ])
     },
     onError: (error) => toast.error(error.message),
   })

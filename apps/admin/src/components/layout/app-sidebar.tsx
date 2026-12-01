@@ -15,7 +15,6 @@ import {
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar"
-import { CURRENT_ADMIN } from "@/mocks/mock-admins"
 
 /** Based on the shadcn `sidebar-07` block: collapses to icons on desktop, sheet on mobile. */
 export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
@@ -42,7 +41,7 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
         <NavMain groups={NAVIGATION_GROUPS} />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={CURRENT_ADMIN} />
+        <NavUser />
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

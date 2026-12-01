@@ -1,41 +1,22 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+import { PlusIcon, Trash2Icon } from "lucide-react"
 import { useEffect } from "react"
-import { Controller, useForm, useWatch, type Control, type FieldPath } from "react-hook-form"
+import { useFieldArray, useForm, useFormState, useWatch, type Control } from "react-hook-form"
 
+import { NumberField } from "@/components/form/number-field"
+import { SelectField } from "@/components/form/select-field"
+import { SwitchField } from "@/components/form/switch-field"
+import { TextField } from "@/components/form/text-field"
 import { Button } from "@/components/ui/button"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
-import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
+import { FieldDescription, FieldError, FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field"
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Spinner } from "@/components/ui/spinner"
-import { Switch } from "@/components/ui/switch"
 import { useSaveFood } from "@/features/foods/api/foods-queries"
 import {
   caloriesFromMacros,
   FOOD_CATEGORY_LABELS,
   foodFormSchema,
+  servingCalories,
   type Food,
   type FoodFormValues,
 } from "@/features/foods/food-schema"
@@ -46,70 +27,33 @@ const CALORIE_MISMATCH_TOLERANCE = 0.2
 
 const EMPTY_FOOD: FoodFormValues = {
   name: "",
+  alternateName: "",
   urduName: "",
   category: "curries",
-  servingLabel: "",
-  servingGrams: Number.NaN,
   calories: Number.NaN,
   proteinGrams: Number.NaN,
   carbsGrams: Number.NaN,
   fatGrams: Number.NaN,
-  status: "draft",
+  servings: [
+    { label: "1 bowl", grams: Number.NaN },
+    { label: "100 g", grams: 100 },
+  ],
+  isPublished: false,
 }
 
 function toFormValues(food: Food): FoodFormValues {
-  return { ...food, urduName: food.urduName ?? "" }
-}
-
-type NumberFieldName = Extract<
-  FieldPath<FoodFormValues>,
-  "servingGrams" | "calories" | "proteinGrams" | "carbsGrams" | "fatGrams"
->
-
-function NumberField({
-  control,
-  name,
-  label,
-  unit,
-}: {
-  control: Control<FoodFormValues>
-  name: NumberFieldName
-  label: string
-  unit: string
-}) {
-  const inputId = `food-${name}`
-
-  return (
-    <Controller
-      name={name}
-      control={control}
-      render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
-          <InputGroup>
-            <InputGroupInput
-              id={inputId}
-              name={field.name}
-              ref={field.ref}
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="any"
-              className="tabular-nums"
-              value={Number.isNaN(field.value) ? "" : field.value}
-              onChange={(event) => field.onChange(event.target.valueAsNumber)}
-              onBlur={field.onBlur}
-              aria-invalid={fieldState.invalid}
-            />
-            <InputGroupAddon align="inline-end">
-              <InputGroupText>{unit}</InputGroupText>
-            </InputGroupAddon>
-          </InputGroup>
-          {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
-        </Field>
-      )}
-    />
-  )
+  return {
+    name: food.name,
+    alternateName: food.alternateName ?? "",
+    urduName: food.urduName ?? "",
+    category: food.category,
+    calories: food.calories,
+    proteinGrams: food.proteinGrams,
+    carbsGrams: food.carbsGrams,
+    fatGrams: food.fatGrams,
+    servings: food.servings.length ? food.servings : [{ label: "100 g", grams: 100 }],
+    isPublished: food.isPublished,
+  }
 }
 
 function CalorieCheck({ control }: { control: Control<FoodFormValues> }) {
@@ -117,16 +61,13 @@ function CalorieCheck({ control }: { control: Control<FoodFormValues> }) {
     control,
     name: ["calories", "proteinGrams", "carbsGrams", "fatGrams"],
   })
-  const macrosEntered = [proteinGrams, carbsGrams, fatGrams].every(Number.isFinite)
-  if (!macrosEntered) {
+  if (![proteinGrams, carbsGrams, fatGrams].every(Number.isFinite)) {
     return <FieldDescription>We'll compare the macros with the calories once all three are filled in.</FieldDescription>
   }
 
   const macroCalories = caloriesFromMacros({ proteinGrams, carbsGrams, fatGrams })
   const isMismatch =
-    Number.isFinite(calories) &&
-    calories > 0 &&
-    Math.abs(macroCalories - calories) / calories > CALORIE_MISMATCH_TOLERANCE
+    Number.isFinite(calories) && calories > 0 && Math.abs(macroCalories - calories) / calories > CALORIE_MISMATCH_TOLERANCE
 
   return (
     <FieldDescription className={isMismatch ? "text-warning" : undefined} aria-live="polite">
@@ -136,18 +77,71 @@ function CalorieCheck({ control }: { control: Control<FoodFormValues> }) {
   )
 }
 
+function ServingCalories({ control, index }: { control: Control<FoodFormValues>; index: number }) {
+  const [calories, grams] = useWatch({ control, name: ["calories", `servings.${index}.grams`] })
+  const value = Number.isFinite(calories) && Number.isFinite(grams) ? servingCalories(calories, grams) : null
+  return (
+    <span className="w-20 shrink-0 pt-2 text-right text-sm text-muted-foreground tabular-nums">
+      {value === null ? "— kcal" : `${value} kcal`}
+    </span>
+  )
+}
+
+function ServingsField({ control, readOnly }: { control: Control<FoodFormValues>; readOnly: boolean }) {
+  const { fields, append, remove } = useFieldArray({ control, name: "servings" })
+  const { errors } = useFormState({ control, name: "servings" })
+  const servingsError = errors.servings?.root?.message ?? errors.servings?.message
+
+  return (
+    <FieldSet>
+      <FieldLegend>Servings</FieldLegend>
+      <FieldDescription>What people pick when they log it. The app works out the nutrition from the grams.</FieldDescription>
+      <div className="flex flex-col gap-3">
+        {fields.map((serving, index) => (
+          <div key={serving.id} className="flex items-start gap-2">
+            <div className="flex-1">
+              <TextField control={control} name={`servings.${index}.label`} label={`Serving ${index + 1} name`} hideLabel placeholder="1 plate" />
+            </div>
+            <div className="w-28">
+              <NumberField control={control} name={`servings.${index}.grams`} label={`Serving ${index + 1} weight`} unit="g" hideLabel />
+            </div>
+            <ServingCalories control={control} index={index} />
+            {readOnly ? null : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove serving ${index + 1}`}
+                disabled={fields.length === 1}
+                onClick={() => remove(index)}
+              >
+                <Trash2Icon />
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+      {servingsError ? <FieldError>{servingsError}</FieldError> : null}
+      {readOnly || fields.length >= 10 ? null : (
+        <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => append({ label: "", grams: Number.NaN })}>
+          <PlusIcon data-icon="inline-start" />
+          Add serving
+        </Button>
+      )}
+    </FieldSet>
+  )
+}
+
 type FoodFormSheetProps = {
   open: boolean
   food: Food | null
+  readOnly: boolean
   onOpenChange: (open: boolean) => void
 }
 
-export function FoodFormSheet({ open, food, onOpenChange }: FoodFormSheetProps) {
+export function FoodFormSheet({ open, food, readOnly, onOpenChange }: FoodFormSheetProps) {
   const saveFood = useSaveFood()
-  const form = useForm<FoodFormValues>({
-    resolver: zodResolver(foodFormSchema),
-    defaultValues: EMPTY_FOOD,
-  })
+  const form = useForm<FoodFormValues>({ resolver: zodResolver(foodFormSchema), defaultValues: EMPTY_FOOD })
 
   useEffect(() => {
     if (open) form.reset(food ? toFormValues(food) : EMPTY_FOOD)
@@ -157,127 +151,69 @@ export function FoodFormSheet({ open, food, onOpenChange }: FoodFormSheetProps) 
     saveFood.mutate({ foodId: food?.id, values }, { onSuccess: () => onOpenChange(false) })
   }
 
+  const title = readOnly ? food?.name : food ? `Edit ${food.name}` : "Add food"
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         <SheetHeader>
-          <SheetTitle>{food ? `Edit ${food.name}` : "Add food"}</SheetTitle>
+          <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
-            Values are per serving. Published foods show up in the app's search right away.
+            {readOnly
+              ? "You have view-only access."
+              : "Enter nutrition per 100 g. Published foods appear in the app's food search."}
           </SheetDescription>
         </SheetHeader>
 
         <form id={FORM_ID} className="px-4" onSubmit={form.handleSubmit(handleSubmit)} noValidate>
-          <FieldGroup>
-            <FieldSet>
-              <FieldLegend>Food</FieldLegend>
-              <FieldGroup className="gap-5">
-                <Controller
-                  name="name"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="food-name">Name</FieldLabel>
-                      <Input {...field} id="food-name" placeholder="Chicken karahi" autoComplete="off" aria-invalid={fieldState.invalid} />
-                      {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
-                    </Field>
-                  )}
-                />
-                <Controller
-                  name="urduName"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="food-urdu-name">Urdu name (optional)</FieldLabel>
-                      <Input {...field} id="food-urdu-name" dir="rtl" lang="ur" autoComplete="off" aria-invalid={fieldState.invalid} />
-                      <FieldDescription>Helps people who search in Urdu.</FieldDescription>
-                      {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
-                    </Field>
-                  )}
-                />
-                <Controller
-                  name="category"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="food-category">Category</FieldLabel>
-                      <Select name={field.name} value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger id="food-category" aria-invalid={fieldState.invalid}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent position="popper">
-                          {Object.entries(FOOD_CATEGORY_LABELS).map(([category, label]) => (
-                            <SelectItem key={category} value={category}>
-                              {label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
-                    </Field>
-                  )}
-                />
-              </FieldGroup>
-            </FieldSet>
-
-            <FieldSet>
-              <FieldLegend>Serving</FieldLegend>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <Controller
-                  name="servingLabel"
-                  control={form.control}
-                  render={({ field, fieldState }) => (
-                    <Field data-invalid={fieldState.invalid}>
-                      <FieldLabel htmlFor="food-serving-label">Serving size</FieldLabel>
-                      <Input {...field} id="food-serving-label" placeholder="1 bowl" autoComplete="off" aria-invalid={fieldState.invalid} />
-                      {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
-                    </Field>
-                  )}
-                />
-                <NumberField control={form.control} name="servingGrams" label="Weight" unit="g" />
-              </div>
-            </FieldSet>
-
-            <FieldSet>
-              <FieldLegend>Nutrition per serving</FieldLegend>
-              <FieldGroup className="gap-5">
-                <NumberField control={form.control} name="calories" label="Calories" unit="kcal" />
-                <div className="grid gap-5 sm:grid-cols-3">
-                  <NumberField control={form.control} name="proteinGrams" label="Protein" unit="g" />
-                  <NumberField control={form.control} name="carbsGrams" label="Carbs" unit="g" />
-                  <NumberField control={form.control} name="fatGrams" label="Fat" unit="g" />
-                </div>
-                <CalorieCheck control={form.control} />
-              </FieldGroup>
-            </FieldSet>
-
-            <Controller
-              name="status"
-              control={form.control}
-              render={({ field }) => (
-                <Field orientation="horizontal" className="rounded-lg border p-3">
-                  <div className="flex flex-1 flex-col gap-0.5">
-                    <FieldLabel htmlFor="food-published">Publish to the app</FieldLabel>
-                    <FieldDescription>Leave off to keep it as a draft for review.</FieldDescription>
+          <fieldset disabled={readOnly} className="contents">
+            <FieldGroup>
+              <FieldSet>
+                <FieldLegend>Food</FieldLegend>
+                <FieldGroup className="gap-5">
+                  <TextField control={form.control} name="name" label="Name" placeholder="Chicken karahi" />
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <TextField control={form.control} name="alternateName" label="Also known as (optional)" placeholder="Other common name" />
+                    <TextField control={form.control} name="urduName" label="Urdu name (optional)" dir="rtl" lang="ur" />
                   </div>
-                  <Switch
-                    id="food-published"
-                    checked={field.value === "published"}
-                    onCheckedChange={(checked) => field.onChange(checked ? "published" : "draft")}
-                  />
-                </Field>
-              )}
-            />
-          </FieldGroup>
+                  <SelectField control={form.control} name="category" label="Category" options={FOOD_CATEGORY_LABELS} />
+                </FieldGroup>
+              </FieldSet>
+
+              <FieldSet>
+                <FieldLegend>Nutrition per 100 g</FieldLegend>
+                <FieldGroup className="gap-5">
+                  <NumberField control={form.control} name="calories" label="Calories" unit="kcal" />
+                  <div className="grid gap-5 sm:grid-cols-3">
+                    <NumberField control={form.control} name="proteinGrams" label="Protein" unit="g" />
+                    <NumberField control={form.control} name="carbsGrams" label="Carbs" unit="g" />
+                    <NumberField control={form.control} name="fatGrams" label="Fat" unit="g" />
+                  </div>
+                  <CalorieCheck control={form.control} />
+                </FieldGroup>
+              </FieldSet>
+
+              <ServingsField control={form.control} readOnly={readOnly} />
+
+              <SwitchField
+                control={form.control}
+                name="isPublished"
+                label="Published in the app"
+                description="Off keeps it as a draft that only admins can see."
+              />
+            </FieldGroup>
+          </fieldset>
         </form>
 
         <SheetFooter>
-          <Button type="submit" form={FORM_ID} disabled={saveFood.isPending}>
-            {saveFood.isPending ? <Spinner /> : null}
-            {food ? "Save changes" : "Add food"}
-          </Button>
+          {readOnly ? null : (
+            <Button type="submit" form={FORM_ID} disabled={saveFood.isPending}>
+              {saveFood.isPending ? <Spinner /> : null}
+              {food ? "Save changes" : "Add food"}
+            </Button>
+          )}
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {readOnly ? "Close" : "Cancel"}
           </Button>
         </SheetFooter>
       </SheetContent>

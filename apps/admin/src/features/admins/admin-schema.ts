@@ -1,34 +1,20 @@
 import { z } from "zod"
 
-/** Admin access levels from the WBS: Viewer reads, Editor changes content, Root manages admins. */
-export const ADMIN_LEVELS = ["viewer", "editor", "root"] as const
+import { ADMIN_ROLES, type AdminRole } from "@/features/auth/auth-schema"
 
-export const adminMemberSchema = z.object({
-  id: z.string(),
-  fullName: z.string(),
-  email: z.email(),
-  level: z.enum(ADMIN_LEVELS),
-  invitationPending: z.boolean(),
-  lastActiveAt: z.iso.datetime().nullable(),
-})
+export type AdminMember = {
+  userId: string
+  email: string
+  fullName: string
+  role: AdminRole
+  isActive: boolean
+  addedAt: string
+  lastSeenAt: string | null
+}
 
-export const adminInviteSchema = z.object({
+export const addAdminSchema = z.object({
   email: z.email("Enter a valid email address.").trim().toLowerCase(),
-  level: z.enum(ADMIN_LEVELS),
+  role: z.enum(ADMIN_ROLES),
 })
 
-export type AdminLevel = (typeof ADMIN_LEVELS)[number]
-export type AdminMember = z.infer<typeof adminMemberSchema>
-export type AdminInviteInput = z.infer<typeof adminInviteSchema>
-
-export const ADMIN_LEVEL_LABELS: Record<AdminLevel, string> = {
-  viewer: "Viewer",
-  editor: "Editor",
-  root: "Root",
-}
-
-export const ADMIN_LEVEL_DESCRIPTIONS: Record<AdminLevel, string> = {
-  viewer: "Can view users, foods and logs.",
-  editor: "Can also edit users and the food catalogue.",
-  root: "Full access, including the admin team.",
-}
+export type AddAdminInput = z.infer<typeof addAdminSchema>
