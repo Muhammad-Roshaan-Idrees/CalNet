@@ -1,11 +1,31 @@
 import { z } from "zod"
 
-/** WBS M1: admin passwords are at least 12 characters. */
-export const MIN_PASSWORD_LENGTH = 12
-
 export const signInSchema = z.object({
-  email: z.email("Enter the email you use for CalNet admin.").trim().toLowerCase(),
-  password: z.string().min(MIN_PASSWORD_LENGTH, `Passwords are at least ${MIN_PASSWORD_LENGTH} characters.`),
+  email: z.email("Enter a valid email address.").trim().toLowerCase(),
+  password: z.string().min(1, "Enter your password."),
 })
 
 export type SignInInput = z.infer<typeof signInSchema>
+
+/** Access levels, enforced in the database (supabase/migrations/0005_admin_panel.sql). */
+export const ADMIN_ROLES = ["viewer", "editor", "super_admin"] as const
+export type AdminRole = (typeof ADMIN_ROLES)[number]
+
+export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
+  viewer: "Viewer",
+  editor: "Editor",
+  super_admin: "Super admin",
+}
+
+export const ADMIN_ROLE_DESCRIPTIONS: Record<AdminRole, string> = {
+  viewer: "Sees and monitors everything and can export. Cannot change anything.",
+  editor: "Full access to content, users, releases and site settings.",
+  super_admin: "Everything an editor can do, plus managing the admin team.",
+}
+
+export type AdminProfile = {
+  userId: string
+  email: string
+  fullName: string
+  role: AdminRole
+}

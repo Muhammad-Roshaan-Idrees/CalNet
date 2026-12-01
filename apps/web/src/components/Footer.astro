@@ -103,13 +103,16 @@ const COLUMNS = [
         <h2 class="font-sans text-xs font-bold tracking-[0.14em] text-white/50 uppercase">Contact</h2>
         <ul class="mt-4 space-y-3">
           {
-            [SITE.contactEmail, SITE.supportEmail].map((email) => (
+            [
+              { kind: 'contact', email: SITE.contactEmail },
+              { kind: 'support', email: SITE.supportEmail },
+            ].map(({ kind, email }) => (
               <li>
-                <a href={`mailto:${email}`} class="group inline-flex items-center gap-2.5 text-white/80 transition-colors hover:text-white">
+                <a href={`mailto:${email}`} data-site-email={kind} class="group inline-flex items-center gap-2.5 text-white/80 transition-colors hover:text-white">
                   <span class="glass-dark flex size-8 items-center justify-center rounded-lg">
                     <Icon name="mail" size={15} />
                   </span>
-                  {email}
+                  <span data-email-text>{email}</span>
                 </a>
               </li>
             ))

@@ -33,6 +33,7 @@ export type AuthErrorCode =
   | 'invalid-code'
   | 'rate-limited'
   | 'locked'
+  | 'suspended'
   | 'offline'
   | 'email-send-failed'
   | 'email-not-authorized'

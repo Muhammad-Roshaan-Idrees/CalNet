@@ -10,8 +10,7 @@ calnet/
     mobile/     user app: Expo + React Native + Expo Router
     admin/      admin panel: React + Vite + shadcn/ui + TanStack Query (admin.calnet.tech)
     web/        public website: Astro + Tailwind (calnet.tech)
-  supabase/     SQL migrations and email templates (run in the Supabase dashboard)
-  docs/         setup guides (auth-setup.md: Supabase settings, APK builds, test checklist)
+  supabase/     the backend: SQL migrations, snippets and email templates (see supabase/README.md)
   .claude/      Claude Code project settings
   package.json  convenience scripts for both apps
 ```
@@ -22,7 +21,8 @@ Each app is independent: its own `package.json`, lockfile, `.env.example` and RE
 | --- | --- |
 | Mobile | [apps/mobile/README.md](apps/mobile/README.md) |
 | Admin | [apps/admin/README.md](apps/admin/README.md), [apps/admin/CONVENTIONS.md](apps/admin/CONVENTIONS.md) |
-| Website | [apps/web/README.md](apps/web/README.md), [docs/website-deploy.md](docs/website-deploy.md) |
+| Website | [apps/web/README.md](apps/web/README.md) |
+| Backend | [supabase/README.md](supabase/README.md): what each SQL file does, admin setup, access levels |
 
 ## Quick start
 
@@ -37,7 +37,7 @@ npm run typecheck
 
 ## Environment
 
-Copy `.env.example` to `.env` in each app and fill in the Supabase project URL and publishable key (Supabase → Project Settings → API Keys). Never put the secret / `service_role` key in either app. `.env` files are git-ignored. Full auth setup: [docs/auth-setup.md](docs/auth-setup.md).
+Copy `.env.example` to `.env` in each app and fill in the Supabase project URL and publishable key (Supabase → Project Settings → API Keys). Never put the secret / `service_role` key in either app. `.env` files are git-ignored. Database setup: [supabase/README.md](supabase/README.md).
 
 ## Scope
 

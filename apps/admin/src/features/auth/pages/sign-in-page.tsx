@@ -1,28 +1,34 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useMutation } from "@tanstack/react-query"
-import { EyeIcon, EyeOffIcon } from "lucide-react"
+import { EyeIcon, EyeOffIcon, InfoIcon } from "lucide-react"
 import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
-import { useNavigate } from "react-router"
+import { Navigate, useNavigate, useSearchParams } from "react-router"
 
+import { AppLoadingScreen } from "@/components/layout/app-loading-screen"
 import { CalnetLogo } from "@/components/layout/calnet-logo"
+import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
+import { signIn } from "@/features/auth/api/auth-api"
+import { useAuth } from "@/features/auth/auth-context"
 import { signInSchema, type SignInInput } from "@/features/auth/auth-schema"
-import { simulateLatency } from "@/lib/mock-latency"
+import { isSupabaseConfigured } from "@/lib/supabase"
 
-// TODO(supabase): replace with supabase.auth.signInWithPassword and check the admin role.
-async function signIn(credentials: SignInInput) {
-  await simulateLatency(600)
-  return credentials.email
+/** Only same-site paths, so a crafted link can't send an admin elsewhere after sign-in. */
+function safeNextPath(value: string | null) {
+  return value && value.startsWith("/") && !value.startsWith("//") ? value : "/"
 }
 
 export function SignInPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const nextPath = safeNextPath(searchParams.get("next"))
+  const { state, completeSignIn } = useAuth()
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const form = useForm<SignInInput>({
     resolver: zodResolver(signInSchema),
@@ -30,27 +36,54 @@ export function SignInPage() {
   })
   const signInMutation = useMutation({
     mutationFn: signIn,
-    onSuccess: () => navigate("/", { replace: true }),
+    onSuccess: (admin) => {
+      completeSignIn(admin)
+      navigate(nextPath, { replace: true })
+    },
+    onError: () => form.resetField("password"),
   })
 
+  if (state.status === "loading") return <AppLoadingScreen />
+  if (state.status === "ready") return <Navigate to={nextPath} replace />
+
+  const notice = signInMutation.error?.message ?? state.notice
+
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background p-4">
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <div className="flex items-center gap-2 self-center font-heading text-lg font-bold">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <CalnetLogo className="size-4.5 [--sidebar-primary:var(--primary)]" />
+    <main className="relative flex min-h-svh items-center justify-center overflow-hidden bg-background p-4">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(40rem_28rem_at_85%_0%,color-mix(in_oklab,var(--chart-2)_16%,transparent),transparent_65%),radial-gradient(36rem_26rem_at_0%_100%,color-mix(in_oklab,var(--primary)_10%,transparent),transparent_65%)]"
+      />
+      <div className="relative flex w-full max-w-sm flex-col gap-6">
+        <div className="flex items-center gap-2.5 self-center font-heading text-lg font-bold">
+          <span className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <CalnetLogo className="size-5 [--sidebar-primary:var(--primary)]" />
           </span>
           CalNet Admin
         </div>
 
-        <Card>
+        <Card className="shadow-lg">
           <CardHeader>
             <CardTitle className="text-xl">Sign in</CardTitle>
-            <CardDescription>Only invited admins can access this console.</CardDescription>
+            <CardDescription>For the CalNet team. Use your CalNet account.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={form.handleSubmit((values) => signInMutation.mutate(values))} noValidate>
               <FieldGroup>
+                {!isSupabaseConfigured ? (
+                  <Alert variant="destructive">
+                    <InfoIcon />
+                    <AlertDescription>
+                      Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in apps/admin/.env, then restart.
+                    </AlertDescription>
+                  </Alert>
+                ) : null}
+                {notice ? (
+                  <Alert variant="destructive" aria-live="polite">
+                    <InfoIcon />
+                    <AlertDescription>{notice}</AlertDescription>
+                  </Alert>
+                ) : null}
                 <Controller
                   name="email"
                   control={form.control}
@@ -62,7 +95,7 @@ export function SignInPage() {
                         id="sign-in-email"
                         type="email"
                         autoComplete="username"
-                        placeholder="name@calnet.app"
+                        placeholder="name@calnet.tech"
                         aria-invalid={fieldState.invalid}
                       />
                       {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
@@ -97,7 +130,12 @@ export function SignInPage() {
                     </Field>
                   )}
                 />
-                <Button type="submit" size="lg" className="w-full" disabled={signInMutation.isPending}>
+                <Button
+                  type="submit"
+                  size="lg"
+                  className="w-full"
+                  disabled={signInMutation.isPending || !isSupabaseConfigured}
+                >
                   {signInMutation.isPending ? <Spinner /> : null}
                   Sign in
                 </Button>
@@ -107,7 +145,7 @@ export function SignInPage() {
         </Card>
 
         <p className="text-center text-xs text-muted-foreground">
-          Demo build: any email and a 12+ character password will sign you in.
+          Forgot your password? Reset it from the CalNet app's sign-in screen.
         </p>
       </div>
     </main>

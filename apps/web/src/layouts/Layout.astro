@@ -70,12 +70,13 @@ const organization = {
       Skip to content
     </a>
     <Header />
-    <main id="main">
+    <main id="main" class="pt-[var(--announcement-offset,0px)]">
       <slot />
     </main>
     <Footer showCta={Astro.url.pathname !== '/'} />
     <script>
       import '@/scripts/site';
+      import '@/scripts/live-content';
     </script>
   </body>
 </html>

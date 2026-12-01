@@ -12,7 +12,7 @@ import Icon from '../Icon.astro';
       <h2 class="mt-3 text-[1.85rem] leading-tight font-extrabold text-ink sm:text-[2.6rem] sm:leading-[1.1]">Questions, answered.</h2>
       <p class="mt-4 max-w-sm leading-relaxed text-ink-2 max-lg:mx-auto sm:mt-5">
         Something else on your mind? Write to us at{' '}
-        <a href={`mailto:${SITE.contactEmail}`} class="font-semibold text-leaf underline-offset-4 hover:underline">{SITE.contactEmail}</a>.
+        <a href={`mailto:${SITE.contactEmail}`} data-site-email="contact" class="font-semibold text-leaf underline-offset-4 hover:underline">{SITE.contactEmail}</a>.
       </p>
     </div>
     <div class="glass-strong divide-y divide-line/80 rounded-[var(--radius-panel)] px-5 sm:px-8" data-reveal style="--reveal-delay:80ms">

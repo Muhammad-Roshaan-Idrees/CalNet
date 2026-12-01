@@ -1,53 +1,53 @@
-import { recordActivity } from "@/features/activity/api/activity-api"
-import type {
-  AdminInviteInput,
-  AdminLevel,
-  AdminMember,
-} from "@/features/admins/admin-schema"
-import { createId, simulateLatency } from "@/lib/mock-latency"
-import { CURRENT_ADMIN, mockAdmins } from "@/mocks/mock-admins"
+import type { AddAdminInput, AdminMember } from "@/features/admins/admin-schema"
+import type { AdminRole } from "@/features/auth/auth-schema"
+import { unwrap } from "@/lib/api-error"
+import { supabase } from "@/lib/supabase"
 
-// TODO(supabase): replace with the `admin_members` table and an invite Edge Function.
-const adminsTable = [...mockAdmins]
-
-export async function listAdmins() {
-  await simulateLatency()
-  return [...adminsTable]
+type AdminMemberRow = {
+  user_id: string
+  email: string
+  full_name: string
+  role: AdminRole
+  is_active: boolean
+  created_at: string
+  last_seen_at: string | null
 }
 
-export async function inviteAdmin({ email, level }: AdminInviteInput): Promise<AdminMember> {
-  await simulateLatency()
+const ROLE_ORDER: Record<AdminRole, number> = { super_admin: 0, editor: 1, viewer: 2 }
 
-  if (adminsTable.some((admin) => admin.email === email)) {
-    throw new Error(`${email} is already on the admin team.`)
-  }
-
-  const invitedAdmin: AdminMember = {
-    id: createId("adm"),
-    fullName: "Pending invite",
-    email,
-    level,
-    invitationPending: true,
-    lastActiveAt: null,
-  }
-  adminsTable.push(invitedAdmin)
-  recordActivity("admin.invited", email)
-  return invitedAdmin
+export async function listAdmins(): Promise<AdminMember[]> {
+  const result = await supabase
+    .from("admin_members")
+    .select("user_id, email, full_name, role, is_active, created_at, last_seen_at")
+    .order("created_at")
+  const rows = (unwrap(result) ?? []) as AdminMemberRow[]
+  return rows
+    .map((row) => ({
+      userId: row.user_id,
+      email: row.email,
+      fullName: row.full_name || row.email,
+      role: row.role,
+      isActive: row.is_active,
+      addedAt: row.created_at,
+      lastSeenAt: row.last_seen_at,
+    }))
+    .sort((first, second) => Number(second.isActive) - Number(first.isActive) || ROLE_ORDER[first.role] - ROLE_ORDER[second.role])
 }
 
-export async function changeAdminLevel(adminId: string, level: AdminLevel): Promise<AdminMember> {
-  await simulateLatency()
+export async function addAdmin({ email, role }: AddAdminInput) {
+  unwrap(await supabase.rpc("admin_add_member", { p_email: email, p_role: role }))
+}
 
-  if (adminId === CURRENT_ADMIN.id) {
-    throw new Error("You can't change your own access level.")
-  }
+export async function updateAdmin(userId: string, changes: { role?: AdminRole; isActive?: boolean }) {
+  unwrap(
+    await supabase.rpc("admin_update_member", {
+      p_user_id: userId,
+      p_role: changes.role ?? null,
+      p_is_active: changes.isActive ?? null,
+    })
+  )
+}
 
-  const adminIndex = adminsTable.findIndex((admin) => admin.id === adminId)
-  const existingAdmin = adminsTable[adminIndex]
-  if (!existingAdmin) throw new Error("This admin no longer exists.")
-
-  const updatedAdmin = { ...existingAdmin, level }
-  adminsTable[adminIndex] = updatedAdmin
-  recordActivity("admin.role_changed", updatedAdmin.email)
-  return updatedAdmin
+export async function removeAdmin(userId: string) {
+  unwrap(await supabase.rpc("admin_remove_member", { p_user_id: userId }))
 }
