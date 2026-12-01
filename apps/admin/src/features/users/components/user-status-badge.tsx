@@ -3,6 +3,7 @@ import { USER_STATUS_LABELS, type UserStatus } from "@/features/users/user-schem
 
 const STATUS_TONES: Record<UserStatus, StatusTone> = {
   active: "success",
+  incomplete: "neutral",
   unverified: "warning",
   suspended: "danger",
 }

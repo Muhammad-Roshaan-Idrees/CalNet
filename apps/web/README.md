@@ -37,7 +37,9 @@ src/
 
 ## Publishing a new app version
 
-Until the admin panel's Releases page exists, edit `src/data/release.ts`:
+Use the admin console: **App releases → Add release**, upload the APK (or paste its link) and publish. The site reads the newest published release and the site settings (emails, announcement banner) from Supabase as each page loads, so no redeploy is needed. This needs `PUBLIC_SUPABASE_URL` and `PUBLIC_SUPABASE_KEY` (the publishable key) in `.env` locally and in the Vercel project's environment variables, then one redeploy.
+
+`src/data/release.ts` and `src/data/site.ts` are the fallback shown when Supabase isn't set up or can't be reached. To change the fallback, edit `src/data/release.ts`:
 
 1. Set `version`, `releasedAt`, `sizeMb` and `notes`.
 2. Set `apkUrl` to the direct `.apk` link (e.g. a GitHub Release asset). The download buttons switch from
@@ -45,4 +47,4 @@ Until the admin panel's Releases page exists, edit `src/data/release.ts`:
 3. When the app is on Google Play, set `playStoreUrl`.
 4. Commit and push; the host redeploys.
 
-Deployment: see [docs/website-deploy.md](../../docs/website-deploy.md).
+Deployment: Vercel project with Root Directory `apps/web` (framework: Astro). `vercel.json` sets the security headers.

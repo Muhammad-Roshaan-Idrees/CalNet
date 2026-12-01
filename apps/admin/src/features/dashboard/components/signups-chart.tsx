@@ -1,15 +1,9 @@
-import { useQuery } from "@tanstack/react-query"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  type ChartConfig,
-} from "@/components/ui/chart"
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Skeleton } from "@/components/ui/skeleton"
-import { userStatsQuery } from "@/features/users/api/users-queries"
+import type { DashboardStats } from "@/features/dashboard/api/dashboard-api"
 
 const CHART_CONFIG = {
   signups: { label: "Sign-ups", color: "var(--chart-1)" },
@@ -18,12 +12,11 @@ const CHART_CONFIG = {
 const AXIS_DATE_FORMATTER = new Intl.DateTimeFormat("en-PK", { day: "numeric", month: "short" })
 
 function formatAxisDate(isoDate: string) {
-  return AXIS_DATE_FORMATTER.format(new Date(isoDate))
+  return AXIS_DATE_FORMATTER.format(new Date(`${isoDate}T00:00:00`))
 }
 
-export function SignupsChart() {
-  const { data: userStats } = useQuery(userStatsQuery())
-  const totalSignups = userStats?.dailySignups.reduce((total, day) => total + day.signups, 0)
+export function SignupsChart({ stats }: { stats: DashboardStats | undefined }) {
+  const totalSignups = stats?.dailySignups.reduce((total, day) => total + day.signups, 0)
 
   return (
     <Card className="lg:col-span-2">
@@ -34,18 +27,11 @@ export function SignupsChart() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {userStats ? (
+        {stats ? (
           <ChartContainer config={CHART_CONFIG} className="aspect-auto h-64 w-full">
-            <BarChart data={userStats.dailySignups} margin={{ left: -20, right: 8, top: 8 }}>
+            <BarChart data={stats.dailySignups} margin={{ left: -20, right: 8, top: 8 }}>
               <CartesianGrid vertical={false} />
-              <XAxis
-                dataKey="date"
-                tickLine={false}
-                axisLine={false}
-                tickMargin={8}
-                minTickGap={28}
-                tickFormatter={formatAxisDate}
-              />
+              <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={28} tickFormatter={formatAxisDate} />
               <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
               <ChartTooltip
                 cursor={{ fill: "var(--muted)" }}

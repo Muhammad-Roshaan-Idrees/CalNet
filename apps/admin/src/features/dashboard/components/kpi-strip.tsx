@@ -1,21 +1,13 @@
-import { useQuery } from "@tanstack/react-query"
 import { TrendingDownIcon, TrendingUpIcon } from "lucide-react"
 import type { ReactNode } from "react"
 
 import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
-import { foodStatsQuery } from "@/features/foods/api/foods-queries"
-import { userStatsQuery } from "@/features/users/api/users-queries"
+import type { DashboardStats } from "@/features/dashboard/api/dashboard-api"
 import { formatNumber } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-type KpiProps = {
-  label: string
-  value: number | undefined
-  detail: ReactNode
-}
-
-function Kpi({ label, value, detail }: KpiProps) {
+function Kpi({ label, value, detail }: { label: string; value: number | undefined; detail: ReactNode }) {
   return (
     <div className="flex flex-col gap-1 bg-card px-5 py-4">
       <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -44,35 +36,34 @@ function WeekOverWeek({ current, previous }: { current: number; previous: number
   )
 }
 
-export function KpiStrip() {
-  const userStats = useQuery(userStatsQuery()).data
-  const foodStats = useQuery(foodStatsQuery()).data
+function share(part: number, whole: number) {
+  return whole === 0 ? 0 : Math.round((part / whole) * 100)
+}
 
+export function KpiStrip({ stats }: { stats: DashboardStats | undefined }) {
   return (
     <Card size="sm" className="py-0">
       <dl className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
         <Kpi
           label="Total users"
-          value={userStats?.totalUsers}
-          detail={userStats ? `${formatNumber(userStats.activeUsers)} active · ${userStats.expertCount} experts` : "Loading"}
+          value={stats?.usersTotal}
+          detail={stats ? `${formatNumber(stats.usersVerified)} verified · ${stats.usersSuspended} suspended` : "Loading"}
         />
         <Kpi
           label="New this week"
-          value={userStats?.signupsLast7Days}
-          detail={
-            userStats ? (
-              <WeekOverWeek current={userStats.signupsLast7Days} previous={userStats.signupsPrevious7Days} />
-            ) : (
-              "Loading"
-            )
-          }
+          value={stats?.signupsLast7Days}
+          detail={stats ? <WeekOverWeek current={stats.signupsLast7Days} previous={stats.signupsPrevious7Days} /> : "Loading"}
         />
         <Kpi
-          label="Foods in catalogue"
-          value={foodStats?.totalFoods}
-          detail={foodStats ? `${foodStats.draftFoods} drafts waiting for review` : "Loading"}
+          label="Finished setup"
+          value={stats?.usersSetupCompleted}
+          detail={stats ? `${share(stats.usersSetupCompleted, stats.usersTotal)}% of all accounts have a plan` : "Loading"}
         />
-        <Kpi label="Meals logged" value={userStats?.mealsLogged} detail="All time, across every user" />
+        <Kpi
+          label="Catalogue"
+          value={stats ? stats.foodsPublished + stats.exercisesPublished : undefined}
+          detail={stats ? `${stats.foodsPublished} foods · ${stats.exercisesPublished} exercises live` : "Loading"}
+        />
       </dl>
     </Card>
   )

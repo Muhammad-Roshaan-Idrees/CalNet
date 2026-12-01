@@ -11,6 +11,7 @@ export const AUTH_MESSAGES: Record<AuthErrorCode, string> = {
   'invalid-code': 'That code is incorrect or has expired.',
   'rate-limited': 'Too many attempts. Please wait a moment.',
   locked: 'Too many failed attempts. Try again later.',
+  suspended: 'This account has been suspended. Contact support@calnet.tech for help.',
   offline: 'You’re offline. Check your connection.',
   'email-send-failed': 'We couldn’t send the email. Please try again shortly.',
   'email-not-authorized': 'We can’t send codes to this email yet.',
@@ -31,7 +32,7 @@ const CODE_MAP: Record<string, AuthErrorCode> = {
   over_email_send_rate_limit: 'rate-limited',
   over_request_rate_limit: 'rate-limited',
   over_sms_send_rate_limit: 'rate-limited',
-  user_banned: 'locked',
+  user_banned: 'suspended',
   email_address_not_authorized: 'email-not-authorized',
 };
 
@@ -71,6 +72,7 @@ function mapLegacyMessage(message: string): AuthErrorCode | undefined {
   if (text.includes('already registered')) return 'email-in-use';
   if (text.includes('token has expired') || text.includes('otp') || text.includes('invalid token')) return 'invalid-code';
   if (text.includes('should be different')) return 'same-password';
+  if (text.includes('banned')) return 'suspended';
   if (text.includes('rate limit') || text.includes('security purposes')) return 'rate-limited';
   return undefined;
 }

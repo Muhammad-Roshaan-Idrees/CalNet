@@ -1,10 +1,6 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query"
 
-import {
-  listActivity,
-  listRecentActivity,
-  type ActivityListParams,
-} from "@/features/activity/api/activity-api"
+import { listActivity, listRecentActivity, type ActivityListParams } from "@/features/activity/api/activity-api"
 
 export const activityKeys = {
   all: ["activity"] as const,
@@ -21,8 +17,5 @@ export function activityListQuery(params: ActivityListParams) {
 }
 
 export function recentActivityQuery(limit: number) {
-  return queryOptions({
-    queryKey: activityKeys.recent(limit),
-    queryFn: () => listRecentActivity(limit),
-  })
+  return queryOptions({ queryKey: activityKeys.recent(limit), queryFn: () => listRecentActivity(limit) })
 }

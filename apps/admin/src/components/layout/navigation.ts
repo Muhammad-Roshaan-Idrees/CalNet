@@ -1,7 +1,10 @@
 import {
   ActivityIcon,
+  DumbbellIcon,
   LayoutDashboardIcon,
+  PackageIcon,
   ShieldCheckIcon,
+  SlidersHorizontalIcon,
   UsersIcon,
   UtensilsIcon,
   type LucideIcon,
@@ -37,7 +40,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         icon: UsersIcon,
         shortcuts: [
           { title: "All users", url: "/users" },
-          { title: "Experts", url: "/users?role=expert" },
+          { title: "Unverified", url: "/users?status=unverified" },
           { title: "Suspended", url: "/users?status=suspended" },
         ],
       },
@@ -50,6 +53,14 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
           { title: "Drafts", url: "/foods?status=draft" },
         ],
       },
+      { title: "Exercise library", url: "/exercises", icon: DumbbellIcon },
+    ],
+  },
+  {
+    label: "Website",
+    items: [
+      { title: "App releases", url: "/releases", icon: PackageIcon },
+      { title: "Site settings", url: "/settings", icon: SlidersHorizontalIcon },
     ],
   },
   {

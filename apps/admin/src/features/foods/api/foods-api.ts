@@ -1,16 +1,15 @@
-import { recordActivity } from "@/features/activity/api/activity-api"
-import type {
-  Food,
-  FoodCategory,
-  FoodFormValues,
-  FoodStatus,
+import {
+  FOOD_CATEGORIES,
+  type Food,
+  type FoodCategory,
+  type FoodFormValues,
+  type FoodServing,
+  type FoodStatus,
 } from "@/features/foods/food-schema"
-import { createId, simulateLatency } from "@/lib/mock-latency"
-import { includesText, paginate } from "@/lib/pagination"
-import { mockFoods } from "@/mocks/mock-foods"
-
-// TODO(supabase): replace with the `foods` table (catalogue rows where owner_id is null).
-const foodsTable = [...mockFoods]
+import { unwrap } from "@/lib/api-error"
+import { DEFAULT_PAGE_SIZE, EXPORT_ROW_LIMIT, ilikePattern, pageRange, type PaginatedResult } from "@/lib/pagination"
+import { slugify } from "@/lib/slug"
+import { supabase } from "@/lib/supabase"
 
 export type FoodListParams = {
   searchText: string
@@ -20,83 +19,106 @@ export type FoodListParams = {
   pageSize?: number
 }
 
-export async function listFoods({ searchText, category, status, page, pageSize }: FoodListParams) {
-  await simulateLatency()
-
-  const matchingFoods = foodsTable
-    .filter(
-      (food) =>
-        (category === "all" || food.category === category) &&
-        (status === "all" || food.status === status) &&
-        (includesText(food.name, searchText) || includesText(food.urduName, searchText))
-    )
-    .sort((first, second) => first.name.localeCompare(second.name))
-
-  return paginate(matchingFoods, page, pageSize)
+type FoodRow = {
+  id: string
+  slug: string
+  name: string
+  alternate_name: string | null
+  urdu_name: string | null
+  category: string
+  calories_100g: number | string
+  protein_100g: number | string
+  carbs_100g: number | string
+  fat_100g: number | string
+  servings: FoodServing[] | null
+  is_published: boolean
+  updated_at: string
 }
 
-function toFoodRecord(values: FoodFormValues) {
-  return { ...values, urduName: values.urduName || undefined }
+const FOOD_COLUMNS =
+  "id, slug, name, alternate_name, urdu_name, category, calories_100g, protein_100g, carbs_100g, fat_100g, servings, is_published, updated_at"
+
+function toFood(row: FoodRow): Food {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    alternateName: row.alternate_name,
+    urduName: row.urdu_name,
+    category: (FOOD_CATEGORIES.includes(row.category as FoodCategory) ? row.category : "snacks") as FoodCategory,
+    calories: Number(row.calories_100g),
+    proteinGrams: Number(row.protein_100g),
+    carbsGrams: Number(row.carbs_100g),
+    fatGrams: Number(row.fat_100g),
+    servings: Array.isArray(row.servings) ? row.servings : [],
+    isPublished: row.is_published,
+    updatedAt: row.updated_at,
+  }
+}
+
+function filteredQuery({ searchText, category, status }: Omit<FoodListParams, "page" | "pageSize">) {
+  let query = supabase.from("catalog_foods").select(FOOD_COLUMNS, { count: "exact" })
+  if (category !== "all") query = query.eq("category", category)
+  if (status !== "all") query = query.eq("is_published", status === "published")
+  if (searchText.trim()) {
+    const pattern = ilikePattern(searchText)
+    query = query.or(`name.ilike.${pattern},alternate_name.ilike.${pattern},urdu_name.ilike.${pattern}`)
+  }
+  return query.order("name")
+}
+
+export async function listFoods({ page, pageSize = DEFAULT_PAGE_SIZE, ...filters }: FoodListParams): Promise<PaginatedResult<Food>> {
+  const [from, to] = pageRange(page, pageSize)
+  const result = await filteredQuery(filters).range(from, to)
+  const rows = (unwrap(result) ?? []) as FoodRow[]
+  return { items: rows.map(toFood), total: result.count ?? 0, page, pageSize }
+}
+
+export async function listAllFoods(filters: Omit<FoodListParams, "page" | "pageSize">) {
+  const result = await filteredQuery(filters).range(0, EXPORT_ROW_LIMIT - 1)
+  return ((unwrap(result) ?? []) as FoodRow[]).map(toFood)
+}
+
+function toRow(values: FoodFormValues) {
+  return {
+    name: values.name.trim(),
+    alternate_name: values.alternateName.trim() || null,
+    urdu_name: values.urduName.trim() || null,
+    category: values.category,
+    calories_100g: values.calories,
+    protein_100g: values.proteinGrams,
+    carbs_100g: values.carbsGrams,
+    fat_100g: values.fatGrams,
+    servings: values.servings.map((serving) => ({ label: serving.label.trim(), grams: serving.grams })),
+    is_published: values.isPublished,
+  }
 }
 
 export async function createFood(values: FoodFormValues): Promise<Food> {
-  await simulateLatency()
-
-  const duplicate = foodsTable.some(
-    (food) => food.name.toLowerCase() === values.name.toLowerCase()
-  )
-  if (duplicate) throw new Error(`“${values.name}” is already in the catalogue.`)
-
-  const food: Food = {
-    ...toFoodRecord(values),
-    id: createId("food"),
-    updatedAt: new Date().toISOString(),
+  const baseSlug = slugify(values.name)
+  // The name is unique, so the slug rarely clashes; when it does, add a short suffix.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const slug = attempt === 0 ? baseSlug : `${baseSlug}-${Math.random().toString(36).slice(2, 6)}`
+    const result = await supabase.from("catalog_foods").insert({ ...toRow(values), slug }).select(FOOD_COLUMNS).single()
+    if (result.error?.code === "23505" && result.error.message.includes("slug")) continue
+    return toFood(unwrap(result) as FoodRow)
   }
-  foodsTable.push(food)
-  recordActivity(food.status === "published" ? "food.published" : "food.created", food.name)
-  return food
+  throw new Error("Couldn't create a unique id for this food. Try a slightly different name.")
 }
 
 export async function updateFood(foodId: string, values: FoodFormValues): Promise<Food> {
-  await simulateLatency()
-
-  const foodIndex = foodsTable.findIndex((food) => food.id === foodId)
-  const existingFood = foodsTable[foodIndex]
-  if (!existingFood) throw new Error("This food no longer exists.")
-
-  const updatedFood: Food = {
-    ...existingFood,
-    ...toFoodRecord(values),
-    updatedAt: new Date().toISOString(),
-  }
-  foodsTable[foodIndex] = updatedFood
-
-  const justPublished = existingFood.status === "draft" && updatedFood.status === "published"
-  recordActivity(justPublished ? "food.published" : "food.updated", updatedFood.name)
-  return updatedFood
+  const result = await supabase.from("catalog_foods").update(toRow(values)).eq("id", foodId).select(FOOD_COLUMNS).maybeSingle()
+  const row = unwrap(result) as FoodRow | null
+  if (!row) throw new Error("This food no longer exists, or your access level can't change it.")
+  return toFood(row)
 }
 
-export async function deleteFood(foodId: string): Promise<Food> {
-  await simulateLatency()
-
-  const foodIndex = foodsTable.findIndex((food) => food.id === foodId)
-  if (foodIndex === -1) throw new Error("This food no longer exists.")
-
-  const [deletedFood] = foodsTable.splice(foodIndex, 1) as [Food]
-
-  recordActivity("food.deleted", deletedFood.name)
-  return deletedFood
+export async function setFoodPublished(foodId: string, isPublished: boolean) {
+  const result = await supabase.from("catalog_foods").update({ is_published: isPublished }).eq("id", foodId).select("id").maybeSingle()
+  if (!unwrap(result)) throw new Error("This food no longer exists, or your access level can't change it.")
 }
 
-export async function getFoodStats() {
-  await simulateLatency()
-
-  return {
-    totalFoods: foodsTable.length,
-    draftFoods: foodsTable.filter((food) => food.status === "draft").length,
-    recentDrafts: foodsTable
-      .filter((food) => food.status === "draft")
-      .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt))
-      .slice(0, 4),
-  }
+export async function deleteFood(foodId: string) {
+  const result = await supabase.from("catalog_foods").delete().eq("id", foodId).select("id").maybeSingle()
+  if (!unwrap(result)) throw new Error("This food no longer exists, or your access level can't delete it.")
 }
