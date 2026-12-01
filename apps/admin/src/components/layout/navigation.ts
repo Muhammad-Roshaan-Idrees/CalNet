@@ -17,8 +17,6 @@ export type NavigationLink = {
 
 export type NavigationItem = NavigationLink & {
   icon: LucideIcon
-  /** Shortcut links into filtered views of the same page (sidebar-07 sub-menu). */
-  shortcuts?: NavigationLink[]
 }
 
 export type NavigationGroup = {
@@ -38,20 +36,11 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         title: "Users",
         url: "/users",
         icon: UsersIcon,
-        shortcuts: [
-          { title: "All users", url: "/users" },
-          { title: "Unverified", url: "/users?status=unverified" },
-          { title: "Suspended", url: "/users?status=suspended" },
-        ],
       },
       {
         title: "Food catalogue",
         url: "/foods",
         icon: UtensilsIcon,
-        shortcuts: [
-          { title: "All foods", url: "/foods" },
-          { title: "Drafts", url: "/foods?status=draft" },
-        ],
       },
       { title: "Exercise library", url: "/exercises", icon: DumbbellIcon },
     ],

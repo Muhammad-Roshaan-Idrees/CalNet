@@ -23,10 +23,11 @@ Supabase dashboard → **SQL Editor** → **New query** → paste the whole file
 | `0004_profile_setup_history_and_account.sql` | Profile setup, measurement history, avatars, account deletion |
 | **`0005_admin_panel.sql`** | **Admin panel:** admin team and roles, activity log, user suspension, food and exercise catalogue, app releases, site settings, APK storage bucket |
 | **`0006_seed_catalogue.sql`** | **Starter data:** the 33 foods and 18 exercises the app ships with, published |
+| **`0007_admin_dashboard_stats.sql`** | **Dashboard numbers:** active users, funnel, activity levels, countries, average target, team activity |
 
 ## Admin panel setup (once)
 
-1. Run `migrations/0005_admin_panel.sql`, then `migrations/0006_seed_catalogue.sql`.
+1. Run `migrations/0005_admin_panel.sql`, then `migrations/0006_seed_catalogue.sql`, then `migrations/0007_admin_dashboard_stats.sql`.
 2. Make yourself the first super admin:
    - Sign up in the CalNet app with the email you'll use for the admin panel and verify it.
    - Open `snippets/make-first-super-admin.sql`, replace `you@example.com` (in the `where` line) with that email, and run it. The last query should list your email as `super_admin`.
@@ -62,4 +63,4 @@ calnet.tech reads the newest published row in `app_releases` and the single row 
 
 ## Tested
 
-The scripts were run against a real Postgres engine with Supabase's `auth` and `storage` schemas stubbed (0001, 0003, 0004, 0005 and 0006, each twice), checking 90 rules: every access level, suspension, team safeguards, log immutability, what anonymous visitors can read, and re-running safely on existing data.
+The scripts were run against a real Postgres engine with Supabase's `auth` and `storage` schemas stubbed (0001, 0003, 0004 and 0005–0007, the new ones twice), checking 93 rules: every access level, suspension, team safeguards, log immutability, what anonymous visitors can read, and re-running safely on existing data.

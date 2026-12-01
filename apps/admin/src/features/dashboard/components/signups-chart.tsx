@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart"
 import { Skeleton } from "@/components/ui/skeleton"
 import type { DashboardStats } from "@/features/dashboard/api/dashboard-api"
+import { Trend } from "@/features/dashboard/components/stat-card"
 
 const CHART_CONFIG = {
   signups: { label: "Sign-ups", color: "var(--chart-1)" },
@@ -24,6 +25,12 @@ export function SignupsChart({ stats }: { stats: DashboardStats | undefined }) {
         <CardTitle>Sign-ups</CardTitle>
         <CardDescription>
           {totalSignups === undefined ? "Last 30 days" : `${totalSignups} new accounts in the last 30 days`}
+          {stats?.signupsLast30Days != null && stats.signupsPrevious30Days != null ? (
+            <>
+              {" · "}
+              <Trend current={stats.signupsLast30Days} previous={stats.signupsPrevious30Days} period="the 30 days before" />
+            </>
+          ) : null}
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -24,7 +24,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
           <AuthProvider>{children}</AuthProvider>
           <Toaster position="top-right" offset={72} />
         </TooltipProvider>
-        {import.meta.env.DEV ? <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-left" /> : null}
+        {import.meta.env.DEV ? <ReactQueryDevtools initialIsOpen={false} buttonPosition="bottom-right" /> : null}
       </QueryClientProvider>
     </ThemeProvider>
   )

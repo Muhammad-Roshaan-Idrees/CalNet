@@ -44,7 +44,7 @@ Viewers open the same forms in read-only mode. The header always shows the signe
 
 | Route | Screen | What it does |
 | --- | --- | --- |
-| `/` | Dashboard | Users, weekly sign-ups, finished setups, live catalogue, 30-day chart, goals, recent activity, current release |
+| `/` | Dashboard | 8 stat cards (users, new, active, setup, average target, unverified, suspended, catalogue), 30-day sign-ups, goals, funnel, activity levels, countries, recent activity, release, team. Refreshes every minute |
 | `/users` | Users | Search, status filter (active, setup not finished, email not verified, suspended), details, suspend/restore with a reason, CSV |
 | `/foods` | Food catalogue | Per-100 g nutrition with several servings, English/Urdu search, drafts, publish/unpublish, delete, CSV |
 | `/exercises` | Exercise library | Muscle group, equipment, level, MET, steps, drafts, publish/unpublish, delete, CSV |
@@ -53,6 +53,8 @@ Viewers open the same forms in read-only mode. The header always shows the signe
 | `/activity` | Activity log | Every admin change, grouped by day, filter by area, CSV |
 | `/team` | Admin team | Add by email, change level, disable/enable, remove |
 | `/sign-in` | Sign in | Email and password; non-admins are refused |
+
+Top bar: **Search** (Ctrl/⌘ K) finds any screen, user, food, exercise, release or admin; **Refresh** reloads everything on screen and re-checks your access.
 
 Filters, search and page number live in the URL, so filtered views can be bookmarked and shared.
 

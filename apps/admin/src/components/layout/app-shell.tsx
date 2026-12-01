@@ -3,6 +3,8 @@ import { Link, Outlet, useMatches } from "react-router"
 
 import type { RouteHandle } from "@/app/router"
 import { AppSidebar } from "@/components/layout/app-sidebar"
+import { GlobalSearch } from "@/components/layout/global-search"
+import { RefreshButton } from "@/components/layout/refresh-button"
 import { RoleBadge } from "@/components/layout/role-badge"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import {
@@ -55,7 +57,9 @@ export function AppShell() {
             <Separator orientation="vertical" className="mr-2 data-[orientation=vertical]:h-4" />
             <RouteBreadcrumbs />
           </div>
-          <div className="flex items-center gap-2 px-4">
+          <div className="flex items-center gap-1.5 px-4">
+            <GlobalSearch />
+            <RefreshButton />
             <RoleBadge />
             <ThemeToggle />
           </div>
