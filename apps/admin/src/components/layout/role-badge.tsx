@@ -12,7 +12,7 @@ export function RoleBadge() {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Badge variant={canEdit ? "secondary" : "outline"} className="cursor-default gap-1">
+        <Badge variant={canEdit ? "secondary" : "outline"} className="hidden cursor-default gap-1 sm:inline-flex">
           {canEdit ? null : <EyeIcon aria-hidden="true" />}
           {canEdit ? ADMIN_ROLE_LABELS[role] : "View only"}
         </Badge>

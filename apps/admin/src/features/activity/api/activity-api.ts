@@ -59,6 +59,12 @@ export async function listAllActivity(filters: Omit<ActivityListParams, "page" |
 }
 
 export async function listRecentActivity(limit: number) {
-  const result = await supabase.from("admin_activity_log").select(ACTIVITY_COLUMNS).order("created_at", { ascending: false }).limit(limit)
+  // Sign-ins are left out here (they stay in the full log) so real changes are visible.
+  const result = await supabase
+    .from("admin_activity_log")
+    .select(ACTIVITY_COLUMNS)
+    .neq("action", "admin.signed_in")
+    .order("created_at", { ascending: false })
+    .limit(limit)
   return ((unwrap(result) ?? []) as ActivityRow[]).map(toEntry)
 }

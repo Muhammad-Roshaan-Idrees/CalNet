@@ -83,7 +83,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ status: "ready", admin })
   }, [])
 
-  const value = useMemo<AuthContextValue>(() => ({ state, completeSignIn, signOut }), [state, completeSignIn, signOut])
+  const value = useMemo<AuthContextValue>(
+    () => ({ state, completeSignIn, signOut, refreshAdmin }),
+    [state, completeSignIn, signOut, refreshAdmin]
+  )
 
   return <AuthContext value={value}>{children}</AuthContext>
 }

@@ -12,6 +12,8 @@ export type AuthContextValue = {
   /** Called by the sign-in page once the admin record is confirmed. */
   completeSignIn: (admin: AdminProfile) => void
   signOut: (notice?: string) => Promise<void>
+  /** Re-reads the admin's role from the database (signs out if access was removed). */
+  refreshAdmin: () => Promise<void>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

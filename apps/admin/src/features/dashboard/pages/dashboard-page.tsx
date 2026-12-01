@@ -13,11 +13,12 @@ import { ActivityFeed } from "@/features/activity/components/activity-feed"
 import { useCurrentAdmin, usePermissions } from "@/features/auth/auth-context"
 import { dashboardStatsQuery, type DashboardStats } from "@/features/dashboard/api/dashboard-api"
 import { GoalBreakdown } from "@/features/dashboard/components/goal-breakdown"
+import { ActivityLevelsCard, AudienceCard, FunnelCard, TeamCard } from "@/features/dashboard/components/insight-cards"
 import { KpiStrip } from "@/features/dashboard/components/kpi-strip"
 import { SignupsChart } from "@/features/dashboard/components/signups-chart"
-import { formatDate } from "@/lib/format"
+import { formatDate, formatTime } from "@/lib/format"
 
-const RECENT_ACTIVITY_LIMIT = 6
+const RECENT_ACTIVITY_LIMIT = 10
 
 function getGreeting(hour = new Date().getHours()) {
   if (hour < 12) return "Good morning"
@@ -29,7 +30,7 @@ function RecentActivityCard() {
   const activityQuery = useQuery(recentActivityQuery(RECENT_ACTIVITY_LIMIT))
 
   return (
-    <Card className="lg:col-span-2">
+    <Card className="lg:col-span-2 lg:row-span-2">
       <CardHeader>
         <CardTitle>Recent activity</CardTitle>
         <CardDescription>Latest changes by the admin team</CardDescription>
@@ -98,14 +99,22 @@ export function DashboardPage() {
 
   return (
     <>
-      <PageHeader title={`${getGreeting()}, ${firstName}`} description="Here's how CalNet is doing." />
+      <PageHeader title={`${getGreeting()}, ${firstName}`} description={
+          statsQuery.dataUpdatedAt
+            ? `Here's how CalNet is doing. Updated ${formatTime(new Date(statsQuery.dataUpdatedAt).toISOString())}, refreshes every minute.`
+            : "Here's how CalNet is doing."
+        } />
       {statsQuery.isError ? <QueryErrorRow error={statsQuery.error} onRetry={() => statsQuery.refetch()} /> : null}
       <KpiStrip stats={statsQuery.data} />
       <div className="grid gap-6 lg:grid-cols-3">
         <SignupsChart stats={statsQuery.data} />
         <GoalBreakdown stats={statsQuery.data} />
+        <FunnelCard stats={statsQuery.data} />
+        <ActivityLevelsCard stats={statsQuery.data} />
+        <AudienceCard stats={statsQuery.data} />
         <RecentActivityCard />
         <ReleaseCard stats={statsQuery.data} />
+        <TeamCard stats={statsQuery.data} />
       </div>
     </>
   )
