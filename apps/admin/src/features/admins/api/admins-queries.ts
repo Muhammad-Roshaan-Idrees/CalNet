@@ -1,49 +1,62 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query"
 import { toast } from "sonner"
 
-import { activityKeys } from "@/features/activity/api/activity-queries"
-import { ADMIN_LEVEL_LABELS, type AdminLevel } from "@/features/admins/admin-schema"
-import { changeAdminLevel, inviteAdmin, listAdmins } from "@/features/admins/api/admins-api"
+import type { AdminMember } from "@/features/admins/admin-schema"
+import { addAdmin, listAdmins, removeAdmin, updateAdmin } from "@/features/admins/api/admins-api"
+import { ADMIN_ROLE_LABELS, type AdminRole } from "@/features/auth/auth-schema"
 
 export const adminKeys = {
   all: ["admins"] as const,
+  list: () => [...adminKeys.all, "list"] as const,
 }
 
 export function adminListQuery() {
-  return queryOptions({ queryKey: adminKeys.all, queryFn: listAdmins })
+  return queryOptions({ queryKey: adminKeys.list(), queryFn: listAdmins })
 }
 
 function useInvalidateAdmins() {
   const queryClient = useQueryClient()
-
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: adminKeys.all }),
-      queryClient.invalidateQueries({ queryKey: activityKeys.all }),
+      queryClient.invalidateQueries({ queryKey: ["activity"] }),
+      queryClient.invalidateQueries({ queryKey: ["users"] }),
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] }),
     ])
 }
 
-export function useInviteAdmin() {
-  const invalidateAdmins = useInvalidateAdmins()
-
+export function useAddAdmin() {
+  const invalidate = useInvalidateAdmins()
   return useMutation({
-    mutationFn: inviteAdmin,
-    onSuccess: (admin) => {
-      toast.success(`Invitation sent to ${admin.email}.`)
-      return invalidateAdmins()
+    mutationFn: addAdmin,
+    onSuccess: (_, { email, role }) => {
+      toast.success(`${email} can now sign in here as ${ADMIN_ROLE_LABELS[role]}.`)
+      return invalidate()
     },
   })
 }
 
-export function useChangeAdminLevel() {
-  const invalidateAdmins = useInvalidateAdmins()
-
+export function useUpdateAdmin() {
+  const invalidate = useInvalidateAdmins()
   return useMutation({
-    mutationFn: ({ adminId, level }: { adminId: string; level: AdminLevel }) =>
-      changeAdminLevel(adminId, level),
-    onSuccess: (admin) => {
-      toast.success(`${admin.email} is now ${ADMIN_LEVEL_LABELS[admin.level]}.`)
-      return invalidateAdmins()
+    mutationFn: ({ admin, role, isActive }: { admin: AdminMember; role?: AdminRole; isActive?: boolean }) =>
+      updateAdmin(admin.userId, { role, isActive }),
+    onSuccess: (_, { admin, role, isActive }) => {
+      if (role) toast.success(`${admin.fullName} is now ${ADMIN_ROLE_LABELS[role]}.`)
+      else toast.success(isActive ? `${admin.fullName} can sign in again.` : `${admin.fullName} can no longer sign in here.`)
+      return invalidate()
+    },
+    onError: (error) => toast.error(error.message),
+  })
+}
+
+export function useRemoveAdmin() {
+  const invalidate = useInvalidateAdmins()
+  return useMutation({
+    mutationFn: (admin: AdminMember) => removeAdmin(admin.userId),
+    onSuccess: (_, admin) => {
+      toast.success(`${admin.fullName} was removed from the admin team.`)
+      return invalidate()
     },
     onError: (error) => toast.error(error.message),
   })

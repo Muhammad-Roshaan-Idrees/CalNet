@@ -3,6 +3,7 @@ import { UserPlusIcon } from "lucide-react"
 import { useState } from "react"
 import { Controller, useForm } from "react-hook-form"
 
+import { TextField } from "@/components/form/text-field"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -17,42 +18,35 @@ import {
   Field,
   FieldContent,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
   FieldLegend,
   FieldSet,
   FieldTitle,
 } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Spinner } from "@/components/ui/spinner"
-import {
-  ADMIN_LEVEL_DESCRIPTIONS,
-  ADMIN_LEVEL_LABELS,
-  ADMIN_LEVELS,
-  adminInviteSchema,
-  type AdminInviteInput,
-} from "@/features/admins/admin-schema"
-import { useInviteAdmin } from "@/features/admins/api/admins-queries"
+import { addAdminSchema, type AddAdminInput } from "@/features/admins/admin-schema"
+import { useAddAdmin } from "@/features/admins/api/admins-queries"
+import { ADMIN_ROLE_DESCRIPTIONS, ADMIN_ROLE_LABELS, ADMIN_ROLES } from "@/features/auth/auth-schema"
 
-const DEFAULT_VALUES: AdminInviteInput = { email: "", level: "viewer" }
+const DEFAULT_VALUES: AddAdminInput = { email: "", role: "viewer" }
 
-export function InviteAdminDialog() {
+export function AddAdminDialog() {
   const [open, setOpen] = useState(false)
-  const inviteAdmin = useInviteAdmin()
-  const form = useForm<AdminInviteInput>({
-    resolver: zodResolver(adminInviteSchema),
-    defaultValues: DEFAULT_VALUES,
-  })
+  const addAdmin = useAddAdmin()
+  const form = useForm<AddAdminInput>({ resolver: zodResolver(addAdminSchema), defaultValues: DEFAULT_VALUES })
 
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen)
-    if (!nextOpen) form.reset(DEFAULT_VALUES)
+    if (!nextOpen) {
+      form.reset(DEFAULT_VALUES)
+      addAdmin.reset()
+    }
   }
 
-  function handleSubmit(values: AdminInviteInput) {
-    inviteAdmin.mutate(values, {
+  function handleSubmit(values: AddAdminInput) {
+    addAdmin.mutate(values, {
       onSuccess: () => handleOpenChange(false),
       onError: (error) => form.setError("email", { message: error.message }),
     })
@@ -63,50 +57,36 @@ export function InviteAdminDialog() {
       <DialogTrigger asChild>
         <Button>
           <UserPlusIcon data-icon="inline-start" />
-          Invite admin
+          Add admin
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <form onSubmit={form.handleSubmit(handleSubmit)} noValidate className="flex flex-col gap-6">
           <DialogHeader>
-            <DialogTitle>Invite an admin</DialogTitle>
-            <DialogDescription>They'll get an email link that expires in 15 minutes.</DialogDescription>
+            <DialogTitle>Add an admin</DialogTitle>
+            <DialogDescription>
+              They need a verified CalNet account first (sign up in the app). Then they sign in here with the same
+              email and password.
+            </DialogDescription>
           </DialogHeader>
 
           <FieldGroup>
+            <TextField control={form.control} name="email" label="Their CalNet email" type="email" placeholder="name@example.com" />
             <Controller
-              name="email"
-              control={form.control}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="invite-email">Work email</FieldLabel>
-                  <Input
-                    {...field}
-                    id="invite-email"
-                    type="email"
-                    autoComplete="off"
-                    placeholder="name@calnet.app"
-                    aria-invalid={fieldState.invalid}
-                  />
-                  {fieldState.invalid ? <FieldError errors={[fieldState.error]} /> : null}
-                </Field>
-              )}
-            />
-            <Controller
-              name="level"
+              name="role"
               control={form.control}
               render={({ field }) => (
                 <FieldSet>
                   <FieldLegend variant="label">Access level</FieldLegend>
                   <RadioGroup name={field.name} value={field.value} onValueChange={field.onChange}>
-                    {ADMIN_LEVELS.map((level) => (
-                      <FieldLabel key={level} htmlFor={`invite-level-${level}`}>
+                    {ADMIN_ROLES.map((role) => (
+                      <FieldLabel key={role} htmlFor={`add-admin-role-${role}`}>
                         <Field orientation="horizontal">
                           <FieldContent>
-                            <FieldTitle>{ADMIN_LEVEL_LABELS[level]}</FieldTitle>
-                            <FieldDescription>{ADMIN_LEVEL_DESCRIPTIONS[level]}</FieldDescription>
+                            <FieldTitle>{ADMIN_ROLE_LABELS[role]}</FieldTitle>
+                            <FieldDescription>{ADMIN_ROLE_DESCRIPTIONS[role]}</FieldDescription>
                           </FieldContent>
-                          <RadioGroupItem value={level} id={`invite-level-${level}`} />
+                          <RadioGroupItem value={role} id={`add-admin-role-${role}`} />
                         </Field>
                       </FieldLabel>
                     ))}
@@ -120,9 +100,9 @@ export function InviteAdminDialog() {
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={inviteAdmin.isPending}>
-              {inviteAdmin.isPending ? <Spinner /> : null}
-              Send invite
+            <Button type="submit" disabled={addAdmin.isPending}>
+              {addAdmin.isPending ? <Spinner /> : null}
+              Add admin
             </Button>
           </DialogFooter>
         </form>

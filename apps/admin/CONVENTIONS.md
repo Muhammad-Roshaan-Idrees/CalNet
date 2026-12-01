@@ -12,11 +12,15 @@
 Each feature in `src/features/<feature>/` owns:
 
 - `<feature>-schema.ts`: zod schemas are the single source of truth; derive types with `z.infer`.
-- `api/<feature>-api.ts`: the only code that touches data. Pages never import mocks directly.
+- `api/<feature>-api.ts`: the only code that talks to Supabase. Maps database rows (snake_case) to app types.
 - `api/<feature>-queries.ts`: query key factory, `queryOptions`, and mutations that toast and invalidate.
 - `components/` and `pages/`.
 
-Mutations that change data also call `recordActivity()` so the audit trail stays complete, and invalidate `activityKeys.all`.
+The activity log is written by the database (triggers and functions in `supabase/migrations/0005_admin_panel.sql`), so nothing is missed. Mutations invalidate `["activity"]` so the log refreshes.
+
+## Access levels
+
+Viewer, Editor and Super admin. Read `usePermissions()` (`canEdit`, `canManageTeam`) to hide buttons; viewers get the same sheets in read-only mode. Hiding is only for clarity: the database enforces every rule.
 
 ## Forms
 
@@ -24,7 +28,7 @@ React Hook Form + `zodResolver`, rendered with shadcn `Field`, `FieldLabel`, `Fi
 
 ## UI rules
 
-- Palette tokens only (`bg-primary`, `text-muted-foreground`); never raw hex in components. Mint is for dark mode only.
+- Palette tokens only (`bg-primary`, `text-muted-foreground`); never raw hex in components. The palette (Deep Teal & Leaf) lives in `src/index.css`.
 - One primary action per screen, placed top-right in the page header (Hick's and Fitts's laws).
 - Standard admin patterns: sidebar + breadcrumb, tables with filters, sheets for editing, alert dialogs only for destructive actions (Jakob's law).
 - Every list has loading (skeleton), empty and error states. Numbers use `tabular-nums`.

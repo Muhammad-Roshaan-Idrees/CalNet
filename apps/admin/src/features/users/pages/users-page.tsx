@@ -2,49 +2,59 @@ import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
 
 import { DataPanel, DataToolbar } from "@/components/data-table/data-panel"
+import { ExportButton } from "@/components/data-table/export-button"
 import { FilterSelect } from "@/components/data-table/filter-select"
+import { QueryErrorRow } from "@/components/data-table/query-error"
 import { SearchField } from "@/components/data-table/search-field"
 import { TablePagination } from "@/components/data-table/table-pagination"
-import { ConfirmDialog } from "@/components/confirm-dialog"
 import { PageHeader } from "@/components/layout/page-header"
-import { useSetUserSuspended, userListQuery } from "@/features/users/api/users-queries"
-import { UserEditSheet } from "@/features/users/components/user-edit-sheet"
+import { usePermissions } from "@/features/auth/auth-context"
+import { listAllUsers } from "@/features/users/api/users-api"
+import { userListQuery } from "@/features/users/api/users-queries"
+import { SuspendUserDialog } from "@/features/users/components/suspend-user-dialog"
+import { UserDetailsSheet } from "@/features/users/components/user-details-sheet"
 import { UsersTable } from "@/features/users/components/users-table"
-import {
-  USER_ROLE_LABELS,
-  USER_STATUS_LABELS,
-  type User,
-  type UserRole,
-  type UserStatus,
-} from "@/features/users/user-schema"
+import { USER_GOAL_LABELS, USER_STATUS_LABELS, type User, type UserStatus } from "@/features/users/user-schema"
 import { useUrlFilters } from "@/hooks/use-url-filters"
+import type { CsvColumn } from "@/lib/csv"
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination"
 
-const DEFAULT_FILTERS = { search: "", role: "all", status: "all" }
+const DEFAULT_FILTERS = { search: "", status: "all" }
+
+const CSV_COLUMNS: CsvColumn<User>[] = [
+  { header: "Name", value: (user) => user.fullName },
+  { header: "Email", value: (user) => user.email },
+  { header: "Status", value: (user) => USER_STATUS_LABELS[user.status] },
+  { header: "Goal", value: (user) => (user.goal ? USER_GOAL_LABELS[user.goal] : "") },
+  { header: "Daily calories", value: (user) => user.calorieTarget },
+  { header: "City", value: (user) => user.city },
+  { header: "Country", value: (user) => user.country },
+  { header: "Joined", value: (user) => user.joinedAt },
+  { header: "Last sign-in", value: (user) => user.lastSignInAt },
+  { header: "Suspension reason", value: (user) => user.suspendedReason },
+]
 
 export function UsersPage() {
+  const { canEdit } = usePermissions()
   const { filters, page, setFilter, setPage } = useUrlFilters(DEFAULT_FILTERS)
-  const [userBeingEdited, setUserBeingEdited] = useState<User | null>(null)
+  const [userInView, setUserInView] = useState<User | null>(null)
   const [userToToggle, setUserToToggle] = useState<User | null>(null)
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false)
-  const setUserSuspended = useSetUserSuspended()
 
-  const usersQuery = useQuery(
-    userListQuery({
-      searchText: filters.search,
-      role: filters.role as UserRole | "all",
-      status: filters.status as UserStatus | "all",
-      page,
-    })
-  )
-
-  const isSuspending = userToToggle?.status !== "suspended"
+  const status = filters.status as UserStatus | "all"
+  const usersQuery = useQuery(userListQuery({ searchText: filters.search, status, page }))
 
   return (
     <>
       <PageHeader
         title="Users"
-        description="Everyone with a CalNet account. Edit details, change roles, or suspend accounts that break the rules."
+        description={
+          canEdit
+            ? "Everyone with a CalNet account. Suspend accounts that break the rules; their data is kept."
+            : "Everyone with a CalNet account. You have view-only access."
+        }
+        actions={
+          <ExportButton entity="users" columns={CSV_COLUMNS} fetchRows={() => listAllUsers(filters.search, status)} />
+        }
       />
 
       <DataPanel>
@@ -55,30 +65,28 @@ export function UsersPage() {
             placeholder="Search name or email"
           />
           <FilterSelect
-            label="Filter by role"
-            allLabel="All roles"
-            value={filters.role as UserRole | "all"}
-            options={USER_ROLE_LABELS}
-            onValueChange={(value) => setFilter("role", value)}
-          />
-          <FilterSelect
             label="Filter by status"
             allLabel="All statuses"
-            value={filters.status as UserStatus | "all"}
+            value={status}
             options={USER_STATUS_LABELS}
             onValueChange={(value) => setFilter("status", value)}
           />
         </DataToolbar>
 
-        <UsersTable
-          users={usersQuery.data?.items}
-          isLoading={usersQuery.isPending}
-          onEdit={setUserBeingEdited}
-          onToggleSuspended={(user) => {
-            setUserToToggle(user)
-            setIsConfirmOpen(true)
-          }}
-        />
+        {usersQuery.isError ? (
+          <QueryErrorRow error={usersQuery.error} onRetry={() => usersQuery.refetch()} />
+        ) : (
+          <UsersTable
+            users={usersQuery.data?.items}
+            isLoading={usersQuery.isPending}
+            canEdit={canEdit}
+            onView={setUserInView}
+            onToggleSuspended={(user) => {
+              setUserInView(null)
+              setUserToToggle(user)
+            }}
+          />
+        )}
 
         <TablePagination
           page={page}
@@ -89,28 +97,16 @@ export function UsersPage() {
         />
       </DataPanel>
 
-      <UserEditSheet
-        user={userBeingEdited}
-        onOpenChange={(open) => !open && setUserBeingEdited(null)}
-      />
-
-      <ConfirmDialog
-        open={isConfirmOpen}
-        title={isSuspending ? `Suspend ${userToToggle?.fullName}?` : `Reactivate ${userToToggle?.fullName}?`}
-        description={
-          isSuspending
-            ? "They'll be signed out everywhere and won't be able to sign in until you reactivate the account. Their data is kept."
-            : "They'll be able to sign in and log meals again."
-        }
-        confirmLabel={isSuspending ? "Suspend account" : "Reactivate account"}
-        destructive={isSuspending}
-        onOpenChange={setIsConfirmOpen}
-        onConfirm={() => {
-          if (userToToggle) {
-            setUserSuspended.mutate({ userId: userToToggle.id, suspended: isSuspending })
-          }
+      <UserDetailsSheet
+        user={userInView}
+        canEdit={canEdit}
+        onOpenChange={(open) => !open && setUserInView(null)}
+        onToggleSuspended={(user) => {
+          setUserInView(null)
+          setUserToToggle(user)
         }}
       />
+      <SuspendUserDialog user={userToToggle} onOpenChange={(open) => !open && setUserToToggle(null)} />
     </>
   )
 }

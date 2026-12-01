@@ -10,6 +10,13 @@ import Icon from './Icon.astro';
 
 <!-- A floating frosted-glass bar; it gains a deeper shadow once the page scrolls. -->
 <header data-header class="group fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
+  <!-- Optional one-line notice, set in the admin console (Site settings). Hidden when empty. -->
+  <div data-announcement hidden class="mx-auto mb-2 flex max-w-6xl justify-center">
+    <p class="glass-strong inline-flex max-w-full items-center gap-2 rounded-full px-4 py-1.5 text-center text-[0.8125rem] font-medium text-ink">
+      <span class="size-1.5 shrink-0 rounded-full bg-leaf" aria-hidden="true"></span>
+      <span data-announcement-text class="truncate"></span>
+    </p>
+  </div>
   <nav
     aria-label="Main"
     class="glass mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full pr-2 pl-4 transition-shadow duration-300 group-data-[scrolled=true]:shadow-[inset_0_1px_0_rgb(255_255_255/0.8),0_14px_40px_-14px_rgb(12_35_40/0.22)] sm:h-16 sm:pl-5"
