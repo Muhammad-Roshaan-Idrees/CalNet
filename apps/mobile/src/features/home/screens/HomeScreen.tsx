@@ -12,6 +12,7 @@ import { getRemainingCalories, MACROS } from '@/features/nutrition/lib/nutrient-
 import { DEFAULT_TARGETS } from '@/features/nutrition/lib/nutrition-targets';
 import type { MealType } from '@/features/nutrition/nutrition-types';
 import { useNutritionStore } from '@/features/nutrition/providers/nutrition-provider';
+import { useNotifications } from '@/features/notifications/providers/notifications-provider';
 import { usePreferences } from '@/features/preferences/providers/preferences-provider';
 import { Avatar } from '@/features/profile/components/Avatar';
 import { useAppTheme } from '@/hooks/use-app-theme';
@@ -44,6 +45,7 @@ export function HomeScreen() {
   const { preferences } = usePreferences();
   const store = useNutritionStore();
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  const { unreadCount } = useNotifications();
 
   const today = getTodayKey();
   const targets = account?.targets ?? DEFAULT_TARGETS;
@@ -73,6 +75,15 @@ export function HomeScreen() {
                   {firstName ? `Salam, ${firstName}` : 'Salam'}
                 </AppText>
               </View>
+              <Pressable
+                onPress={() => router.push('/notifications')}
+                accessibilityRole="button"
+                accessibilityLabel={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+                style={[styles.bell, { backgroundColor: colors.heroSurface }]}
+              >
+                <AppIcon name="bell" color={colors.onHero} />
+                {unreadCount > 0 ? <View style={[styles.badge, { backgroundColor: colors.heroAccent, borderColor: colors.hero }]} /> : null}
+              </Pressable>
               <Pressable onPress={() => router.navigate('/profile')} accessibilityRole="button" accessibilityLabel="Open profile" hitSlop={6}>
                 <View style={[styles.avatar, { borderColor: colors.heroAccent }]}>
                   <Avatar name={account?.fullName || account?.email || ''} imageUrl={account?.details.avatarUrl ?? null} size={40} />
@@ -239,7 +250,9 @@ function WeekColumns({ target }: { target: number }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   hero: { gap: SPACING.xl },
-  header: { flexDirection: 'row', alignItems: 'center' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
+  bell: { width: 44, height: 44, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: 9, right: 10, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
   avatar: { padding: 2, borderWidth: 2, borderRadius: RADIUS.pill },
   legend: { flexDirection: 'row' },
   legendItem: { flex: 1, alignItems: 'center' },

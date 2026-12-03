@@ -12,8 +12,10 @@ type SymbolName = ComponentProps<typeof SymbolView>['name'];
  */
 const ICONS = {
   add: { ios: 'plus', android: 'add', web: 'add' },
+  arrowUp: { ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' },
   arrowRight: { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' },
   back: { ios: 'chevron.left', android: 'arrow_back', web: 'arrow_back' },
+  bell: { ios: 'bell.fill', android: 'notifications', web: 'notifications' },
   bolt: { ios: 'bolt.fill', android: 'bolt', web: 'bolt' },
   calendar: { ios: 'calendar', android: 'calendar_today', web: 'calendar_today' },
   camera: { ios: 'camera.fill', android: 'photo_camera', web: 'photo_camera' },
@@ -24,7 +26,9 @@ const ICONS = {
   chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
   cycling: { ios: 'bicycle', android: 'directions_bike', web: 'directions_bike' },
+  copy: { ios: 'doc.on.doc', android: 'content_copy', web: 'content_copy' },
   delete: { ios: 'trash', android: 'delete', web: 'delete' },
+  external: { ios: 'arrow.up.right', android: 'open_in_new', web: 'open_in_new' },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   error: { ios: 'exclamationmark.circle.fill', android: 'error', web: 'error' },
   exercise: { ios: 'figure.strengthtraining.traditional', android: 'fitness_center', web: 'fitness_center' },
@@ -40,6 +44,7 @@ const ICONS = {
   minus: { ios: 'minus', android: 'remove', web: 'remove' },
   nutrition: { ios: 'fork.knife', android: 'restaurant', web: 'restaurant' },
   person: { ios: 'person.fill', android: 'person', web: 'person' },
+  pause: { ios: 'pause.fill', android: 'pause', web: 'pause' },
   play: { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' },
   run: { ios: 'figure.run', android: 'directions_run', web: 'directions_run' },
   scale: { ios: 'scalemass.fill', android: 'monitor_weight', web: 'monitor_weight' },
@@ -55,6 +60,7 @@ const ICONS = {
   visibility: { ios: 'eye', android: 'visibility', web: 'visibility' },
   visibilityOff: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
   walk: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
+  upload: { ios: 'arrow.up.doc', android: 'upload_file', web: 'upload_file' },
   water: { ios: 'drop.fill', android: 'water_drop', web: 'water_drop' },
 } as const satisfies Record<string, SymbolName>;
 

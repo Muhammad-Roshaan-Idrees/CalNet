@@ -1,14 +1,15 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { AppButton, AppChipRow, AppIcon, AppSegmentedControl, AppStepper, AppText, BottomSheet, EmptyState } from '@/components/ui';
+import { AppButton, AppChipRow, AppIcon, AppSegmentedControl, AppStepper, AppText, AppTextButton, BottomSheet, EmptyState } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { FONT_FAMILY, RADIUS, SPACING, TOUCH_TARGET, TYPOGRAPHY } from '@/theme';
 
 import { CATALOGUE_CATEGORIES, FOOD_CATALOGUE } from '../data/food-catalogue';
 import { formatGrams, MACROS, roundNutrients, scaleNutrients } from '../lib/nutrient-math';
 import { FOOD_CATEGORY_LABELS, MEAL_TYPES, type DiaryEntry, type Food, type FoodCategory, type MealType } from '../nutrition-types';
-import { buildEntryFromFood, useNutritionStore } from '../providers/nutrition-provider';
+import { buildEntryFromFood, useNutritionStore, type NewDiaryEntry } from '../providers/nutrition-provider';
 
 type Filter = FoodCategory | 'recent' | 'mine';
 
@@ -23,16 +24,21 @@ type FoodSheetProps = {
   initialMeal: MealType;
   /** Opens straight on an entry that is already in the diary, to change or remove it. */
   entry?: DiaryEntry;
+  /** Opens straight on this food. */
+  initialFood?: Food;
+  /** Used instead of adding to the diary, e.g. by the meal plan. */
+  onSave?: (entry: NewDiaryEntry) => void;
   onClose: () => void;
 };
 
 /** Find a food, choose how much, add it to a meal. Render it only while it is open. */
-export function FoodSheet({ date, initialMeal, entry, onClose }: FoodSheetProps) {
+export function FoodSheet({ date, initialMeal, entry, initialFood, onSave, onClose }: FoodSheetProps) {
   const { colors } = useAppTheme();
+  const router = useRouter();
   const store = useNutritionStore();
   const entryFood = entry?.foodId ? store.findFood(entry.foodId) : undefined;
-  const [food, setFood] = useState<Food | null>(entryFood ?? null);
-  const [servingId, setServingId] = useState<string | null>(entry?.servingId ?? null);
+  const [food, setFood] = useState<Food | null>(entryFood ?? initialFood ?? null);
+  const [servingId, setServingId] = useState<string | null>(entry?.servingId ?? initialFood?.servings[0].id ?? null);
   const [quantity, setQuantity] = useState(entry?.quantity ?? 1);
   const [meal, setMeal] = useState<MealType>(initialMeal);
   const [query, setQuery] = useState('');
@@ -49,7 +55,8 @@ export function FoodSheet({ date, initialMeal, entry, onClose }: FoodSheetProps)
     const nutrients = roundNutrients(scaleNutrients(serving.nutrients, quantity));
     const save = () => {
       const next = buildEntryFromFood(food, serving.id, quantity, meal, date);
-      if (entry) store.updateEntry(entry.id, next);
+      if (onSave) onSave(next);
+      else if (entry) store.updateEntry(entry.id, next);
       else store.addEntry(next);
       onClose();
     };
@@ -58,7 +65,7 @@ export function FoodSheet({ date, initialMeal, entry, onClose }: FoodSheetProps)
       <BottomSheet
         isOpen
         onClose={onClose}
-        onBack={entry ? undefined : () => setFood(null)}
+        onBack={entry || initialFood ? undefined : () => setFood(null)}
         title={food.name}
         subtitle={food.alternateName ?? FOOD_CATEGORY_LABELS[food.category]}
         footer={
@@ -133,6 +140,14 @@ export function FoodSheet({ date, initialMeal, entry, onClose }: FoodSheetProps)
           <AppStepper label="servings" value={quantity} step={0.5} minimum={0.5} maximum={20} onChange={setQuantity} />
         </View>
         <AppSegmentedControl options={MEAL_TYPES} selectedValue={meal} onChange={setMeal} accessibilityLabel="Meal" />
+        <AppTextButton
+          label="Full nutrition details"
+          tone="secondary"
+          onPress={() => {
+            onClose();
+            router.push({ pathname: '/nutrition/food/[id]', params: { id: food.id } });
+          }}
+        />
       </BottomSheet>
     );
   }
@@ -191,6 +206,13 @@ export function FoodSheet({ date, initialMeal, entry, onClose }: FoodSheetProps)
           ))}
         </View>
       )}
+      <AppTextButton
+        label="Can’t find it? Create your own food"
+        onPress={() => {
+          onClose();
+          router.push('/nutrition/food-form');
+        }}
+      />
     </BottomSheet>
   );
 }

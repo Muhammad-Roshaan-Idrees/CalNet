@@ -1,69 +1,120 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppButton, AppIcon, AppStepper, AppText, BottomSheet } from '@/components/ui';
+import { AppButton, AppChipRow, AppIcon, AppInput, AppStepper, AppText, BottomSheet } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
+import { addDaysToKey, getTodayKey } from '@/lib/dates';
 import { RADIUS, SPACING } from '@/theme';
 
-import { ACTIVITY_KINDS, type ActivityKind } from '../data/prototype-data';
+import { ACTIVITY_KINDS, type ActivityKind, type ActivityRecord } from '../data/prototype-data';
 import { useFitnessPrototype } from '../providers/fitness-prototype-provider';
 
-/** Log a walk, run, ride or swim. Render it only while it is open. */
-export function ActivitySheet({ weightKg, onClose }: { weightKg: number; onClose: () => void }) {
+const DAY_OPTIONS = [
+  { value: '0', label: 'Today' },
+  { value: '-1', label: 'Yesterday' },
+  { value: '-2', label: '2 days ago' },
+  { value: '-3', label: '3 days ago' },
+] as const;
+
+type ActivitySheetProps = {
+  weightKg: number;
+  /** Opens on an activity already logged, to change or delete it. */
+  activity?: ActivityRecord;
+  onClose: () => void;
+};
+
+/** Log a walk, run, ride, swim or anything else (FR 65–70). Render it only while it is open. */
+export function ActivitySheet({ weightKg, activity, onClose }: ActivitySheetProps) {
   const { colors } = useAppTheme();
-  const { addActivity } = useFitnessPrototype();
-  const [kind, setKind] = useState<ActivityKind>('walk');
-  const [minutes, setMinutes] = useState(30);
-  const metValue = ACTIVITY_KINDS.find((option) => option.value === kind)?.metValue ?? 4;
+  const { saveActivity, deleteActivity } = useFitnessPrototype();
+  const today = getTodayKey();
+  const [kind, setKind] = useState<ActivityKind>(activity?.kind ?? 'walk');
+  const [name, setName] = useState(activity?.name ?? '');
+  const [minutes, setMinutes] = useState(activity?.minutes ?? 30);
+  const [distanceKm, setDistanceKm] = useState(activity?.distanceKm ?? 3);
+  const initialOffset = activity ? DAY_OPTIONS.find((option) => addDaysToKey(today, Number(option.value)) === activity.date)?.value ?? '0' : '0';
+  const [dayOffset, setDayOffset] = useState<string>(initialOffset);
+  const option = ACTIVITY_KINDS.find((item) => item.value === kind) ?? ACTIVITY_KINDS[0];
+
+  const save = () => {
+    saveActivity(
+      {
+        kind,
+        name: kind === 'other' ? name.trim() || 'Activity' : undefined,
+        minutes,
+        distanceKm: option.hasDistance ? distanceKm : null,
+        date: activity && !DAY_OPTIONS.some((item) => item.value === dayOffset) ? activity.date : addDaysToKey(today, Number(dayOffset)),
+      },
+      weightKg,
+      activity?.id,
+    );
+    onClose();
+  };
 
   return (
     <BottomSheet
       isOpen
       onClose={onClose}
-      title="Log activity"
+      title={activity ? 'Edit activity' : 'Log activity'}
       footer={
-        <AppButton
-          label="Add activity"
-          onPress={() => {
-            addActivity(kind, minutes, weightKg);
-            onClose();
-          }}
-        />
+        <View style={styles.footer}>
+          {activity ? (
+            <AppButton
+              label="Delete"
+              variant="destructive"
+              onPress={() => {
+                deleteActivity(activity.id);
+                onClose();
+              }}
+            />
+          ) : null}
+          <AppButton label={activity ? 'Save changes' : 'Add activity'} onPress={save} style={styles.flex} />
+        </View>
       }
     >
       <View style={styles.kinds}>
-        {ACTIVITY_KINDS.map((option) => {
-          const isSelected = option.value === kind;
+        {ACTIVITY_KINDS.map((item) => {
+          const isSelected = item.value === kind;
           return (
             <Pressable
-              key={option.value}
-              onPress={() => setKind(option.value)}
+              key={item.value}
+              onPress={() => setKind(item.value)}
               accessibilityRole="radio"
-              accessibilityLabel={option.label}
+              accessibilityLabel={item.label}
               accessibilityState={{ checked: isSelected }}
               style={[styles.kind, { backgroundColor: isSelected ? colors.hero : colors.surfaceMuted }]}
             >
-              <AppIcon name={option.icon} size={28} color={isSelected ? colors.heroAccent : colors.textSecondary} />
-              <AppText variant="footnoteStrong" style={{ color: isSelected ? colors.onHero : colors.textSecondary }}>
-                {option.label}
+              <AppIcon name={item.icon} size={26} color={isSelected ? colors.heroAccent : colors.textSecondary} />
+              <AppText variant="caption" style={{ color: isSelected ? colors.onHero : colors.textSecondary }}>
+                {item.label}
               </AppText>
             </Pressable>
           );
         })}
       </View>
+      {kind === 'other' ? <AppInput label="What was it?" value={name} onChangeText={setName} placeholder="Cricket, badminton, yoga…" /> : null}
       <View style={styles.row}>
         <AppText variant="bodyStrong">Minutes</AppText>
         <AppStepper label="minutes" value={minutes} step={5} minimum={5} maximum={300} onChange={setMinutes} />
       </View>
+      {option.hasDistance ? (
+        <View style={styles.row}>
+          <AppText variant="bodyStrong">Distance</AppText>
+          <AppStepper label="kilometres" value={distanceKm} step={0.5} minimum={0} maximum={200} formatValue={(value) => `${value} km`} onChange={setDistanceKm} />
+        </View>
+      ) : null}
+      <AppChipRow options={DAY_OPTIONS} selectedValue={dayOffset} onChange={setDayOffset} accessibilityLabel="When" />
       <AppText variant="callout" tone="secondary" isNumeric>
-        About {Math.round((metValue * weightKg * minutes) / 60)} kcal burned
+        About {Math.round((option.metValue * weightKg * minutes) / 60)} kcal burned
       </AppText>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  kinds: { flexDirection: 'row', gap: SPACING.sm },
-  kind: { flex: 1, alignItems: 'center', gap: SPACING.sm, paddingVertical: SPACING.lg, borderRadius: RADIUS.xl },
+  flex: { flex: 1 },
+  footer: { flexDirection: 'row', gap: SPACING.sm },
+  kinds: { flexDirection: 'row', gap: SPACING.xs },
+  kind: { flex: 1, alignItems: 'center', gap: SPACING.xs, paddingVertical: SPACING.md, borderRadius: RADIUS.lg },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
 });
