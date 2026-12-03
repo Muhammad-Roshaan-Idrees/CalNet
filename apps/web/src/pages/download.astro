@@ -47,7 +47,7 @@ const DETAILS = [
           Install the latest version directly from our website. It’s free and takes about a minute.
         </p>
         <p class="mt-4 text-lg leading-relaxed text-ink-2" data-when="no-apk" hidden={hasApk}>
-          The first public build is almost ready. Check back soon, or write to us to hear when it’s out.
+          The first public build is almost ready. Check back soon, or join the wishlist to hear when it’s out.
         </p>
       </div>
 
@@ -87,10 +87,8 @@ const DETAILS = [
             Download APK
           </a>
           <a
-            href={`mailto:${SITE.contactEmail}?subject=Tell%20me%20when%20CalNet%20is%20available`}
+            href="/#wishlist"
             data-when="no-apk"
-            data-site-email="contact"
-            data-mail-subject="Tell me when CalNet is available"
             hidden={hasApk}
             class="mt-6 flex h-13 w-full items-center justify-center gap-2.5 rounded-full bg-white font-semibold text-ink ring-1 ring-line-strong transition-colors duration-200 hover:ring-ink-3"
           >

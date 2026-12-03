@@ -1,0 +1,86 @@
+---
+import Icon from './Icon.astro';
+
+// Values match submit_feedback() in supabase/migrations/0008_website_forms.sql.
+const CATEGORIES = [
+  { value: 'idea', label: 'Idea' },
+  { value: 'problem', label: 'Problem' },
+  { value: 'praise', label: 'Praise' },
+  { value: 'other', label: 'Other' },
+];
+const input =
+  'w-full rounded-2xl bg-mist px-4 py-3 text-base text-ink ring-1 ring-transparent outline-none transition-shadow placeholder:text-ink-3 focus:bg-white focus:ring-2 focus:ring-leaf aria-invalid:ring-2 aria-invalid:ring-fat';
+---
+
+<!-- A quiet button in the bottom corner of every page; it opens the panel below. -->
+<button
+  type="button"
+  data-feedback-open
+  hidden
+  aria-haspopup="dialog"
+  aria-label="Send feedback"
+  class="glass-strong fixed right-4 bottom-4 z-40 inline-flex h-12 items-center gap-2 rounded-full px-3.5 font-semibold text-teal transition-transform duration-200 hover:-translate-y-0.5 sm:right-6 sm:bottom-6 sm:px-5"
+>
+  <Icon name="message" size={20} />
+  <span class="max-sm:hidden">Feedback</span>
+</button>
+
+<dialog data-feedback aria-labelledby="feedback-title" class="feedback-panel">
+  <div class="flex items-start justify-between gap-4">
+    <div>
+      <h2 id="feedback-title" class="text-xl font-extrabold text-ink">Send feedback</h2>
+      <p class="mt-1 text-[0.9375rem] text-ink-2">What should we fix or build next?</p>
+    </div>
+    <button type="button" data-feedback-close aria-label="Close" class="-mt-1 -mr-1 flex size-10 shrink-0 items-center justify-center rounded-full text-ink-2 transition-colors hover:bg-mist hover:text-ink">
+      <Icon name="close" size={20} />
+    </button>
+  </div>
+
+  <form data-site-form="feedback" method="post" novalidate class="mt-5">
+    <div data-form-body>
+      <fieldset>
+        <legend class="sr-only">Type of feedback</legend>
+        <div class="grid grid-cols-4 gap-1 rounded-full bg-mist p-1">
+          {
+            CATEGORIES.map((item, index) => (
+              <label class="flex h-10 cursor-pointer items-center justify-center rounded-full text-sm font-semibold text-ink-2 transition-colors has-checked:bg-white has-checked:text-teal has-checked:shadow-soft has-focus-visible:outline-2 has-focus-visible:outline-leaf">
+                <input class="sr-only" type="radio" name="category" value={item.value} checked={index === 0} />
+                {item.label}
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <label class="sr-only" for="feedback-message">Your feedback</label>
+      <textarea id="feedback-message" name="message" rows="4" required maxlength="1000" placeholder="Your feedback" class={`${input} mt-4`}></textarea>
+
+      <label class="sr-only" for="feedback-email">Email (optional)</label>
+      <input id="feedback-email" name="email" type="email" maxlength="254" autocomplete="email" placeholder="Email, if you’d like a reply" class={`${input} mt-2.5`} />
+
+      <fieldset class="mt-4 flex items-center justify-between">
+        <legend class="sr-only">Rating (optional)</legend>
+        <span class="text-sm font-semibold text-ink" aria-hidden="true">Rate CalNet</span>
+        <div class="stars flex">
+          {
+            [1, 2, 3, 4, 5].map((value) => (
+              <label class="cursor-pointer rounded-lg p-1.5 text-line-strong transition-colors has-focus-visible:outline-2 has-focus-visible:outline-leaf">
+                <input class="sr-only" type="radio" name="rating" value={value} aria-label={`${value} out of 5`} />
+                <Icon name="star" size={24} />
+              </label>
+            ))
+          }
+        </div>
+      </fieldset>
+
+      <div class="absolute -left-[9999px]" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+      <p data-form-error role="alert" hidden class="mt-3 text-sm font-medium text-fat"></p>
+      <button type="submit" disabled class="mt-4 h-12 w-full rounded-full bg-teal font-semibold text-white transition-colors hover:bg-teal-deep disabled:opacity-60">Send</button>
+    </div>
+    <div data-form-done hidden tabindex="-1" class="py-8 text-center outline-none">
+      <span class="mx-auto flex size-14 items-center justify-center rounded-full bg-leaf text-white"><Icon name="check" size={26} strokeWidth={2.75} /></span>
+      <p class="mt-4 font-display text-xl font-extrabold text-ink">Thank you</p>
+      <p class="mt-1 text-ink-2">Your feedback has reached us.</p>
+    </div>
+  </form>
+</dialog>
