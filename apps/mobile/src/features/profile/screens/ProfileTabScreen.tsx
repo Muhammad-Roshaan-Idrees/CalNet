@@ -78,6 +78,7 @@ export function ProfileTabScreen() {
         <AppCard isList>
           <ListRow title="Personal details" subtitle="Name, photo, birthday, contact" leadingIcon="person" onPress={() => open('/account/details')} />
           <ListRow title="Body & goals" subtitle="Height, weight, activity, targets" leadingIcon="target" onPress={() => open('/account/body')} />
+          <ListRow title="Weight history" subtitle="Every weigh-in, as a trend" leadingIcon="scale" onPress={() => open('/account/weight')} />
         </AppCard>
       </Reveal>
 
@@ -85,11 +86,21 @@ export function ProfileTabScreen() {
         <SectionLabel>Settings</SectionLabel>
         <AppCard isList>
           <ListRow title="Preferences" subtitle="Units, appearance, notifications" leadingIcon="sparkles" onPress={() => open('/account/preferences')} />
+          <ListRow title="Notifications" subtitle="Reminders, experts, news" leadingIcon="bell" onPress={() => open('/notifications')} />
+          <ListRow title="Email address" subtitle={account.email} leadingIcon="mail" onPress={() => open('/account/email')} />
           <ListRow title="Password & security" subtitle="Change password, sessions" leadingIcon="lock" onPress={() => open('/security')} />
         </AppCard>
       </Reveal>
 
       <Reveal order={6} style={styles.group}>
+        <SectionLabel>More</SectionLabel>
+        <AppCard isList>
+          <ListRow title="Become an expert" subtitle="Offer consultations on CalNet" leadingIcon="verified" onPress={() => open('/account/expert')} />
+          <ListRow title="Help & feedback" subtitle="Questions, support, legal" leadingIcon="info" onPress={() => open('/account/help')} />
+        </AppCard>
+      </Reveal>
+
+      <Reveal order={7} style={styles.group}>
         {error ? <FormAlert message={error} /> : null}
         <AppCard isList>
           <ListRow

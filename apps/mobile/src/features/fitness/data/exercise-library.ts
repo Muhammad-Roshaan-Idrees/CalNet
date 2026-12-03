@@ -198,9 +198,39 @@ export const EXERCISE_LIBRARY: readonly Exercise[] = [
     metValue: 11,
     instructions: ['Small jumps on the balls of your feet.', 'Turn the rope with your wrists, not your arms.'],
   },
+  {
+    id: 'hamstring-stretch',
+    name: 'Seated hamstring stretch',
+    muscleGroup: 'flexibility',
+    equipment: 'none',
+    measure: 'time',
+    level: 'beginner',
+    metValue: 2.3,
+    instructions: ['Sit with one leg straight and the other bent.', 'Reach towards the toes of the straight leg.', 'Hold without bouncing, then switch legs.'],
+  },
+  {
+    id: 'cat-cow',
+    name: 'Cat-cow',
+    muscleGroup: 'flexibility',
+    equipment: 'none',
+    measure: 'time',
+    level: 'beginner',
+    metValue: 2.3,
+    instructions: ['Start on hands and knees.', 'Round your back up, then let it dip slowly.', 'Move with your breath.'],
+  },
+  {
+    id: 'hip-flexor-stretch',
+    name: 'Kneeling hip flexor stretch',
+    muscleGroup: 'flexibility',
+    equipment: 'none',
+    measure: 'time',
+    level: 'beginner',
+    metValue: 2.3,
+    instructions: ['Kneel on one knee, the other foot in front.', 'Push your hips gently forward.', 'Hold, then switch sides.'],
+  },
 ];
 
-export const MUSCLE_GROUPS: readonly MuscleGroup[] = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio'];
+export const MUSCLE_GROUPS: readonly MuscleGroup[] = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio', 'flexibility'];
 
 export function findExercise(exerciseId: string): Exercise | undefined {
   return EXERCISE_LIBRARY.find((exercise) => exercise.id === exerciseId);

@@ -33,6 +33,16 @@ export type ColorTokens = {
   carbs: string;
   fat: string;
   scrim: string;
+  /** Deep brand surfaces at the top of Home and Fitness, and what sits on them (both themes). */
+  hero: string;
+  heroDeep: string;
+  heroSurface: string;
+  heroTrack: string;
+  onHero: string;
+  onHeroMuted: string;
+  /** The logo's lime: the one bright note on a hero surface. */
+  heroAccent: string;
+  onHeroAccent: string;
 };
 
 export const LIGHT_COLORS: ColorTokens = {
@@ -63,6 +73,14 @@ export const LIGHT_COLORS: ColorTokens = {
   carbs: '#A9690C',
   fat: '#B04A3B',
   scrim: 'rgba(6, 24, 28, 0.48)',
+  hero: '#0B3B44',
+  heroDeep: '#081E23',
+  heroSurface: 'rgba(255, 255, 255, 0.09)',
+  heroTrack: 'rgba(255, 255, 255, 0.14)',
+  onHero: '#FFFFFF',
+  onHeroMuted: 'rgba(255, 255, 255, 0.68)',
+  heroAccent: '#B4E35A',
+  onHeroAccent: '#0B2A10',
 };
 
 export const DARK_COLORS: ColorTokens = {
@@ -93,4 +111,12 @@ export const DARK_COLORS: ColorTokens = {
   carbs: '#E4AE6B',
   fat: '#E59A90',
   scrim: 'rgba(0, 0, 0, 0.6)',
+  hero: '#0C2E35',
+  heroDeep: '#0A1C20',
+  heroSurface: 'rgba(255, 255, 255, 0.09)',
+  heroTrack: 'rgba(255, 255, 255, 0.14)',
+  onHero: '#FFFFFF',
+  onHeroMuted: 'rgba(255, 255, 255, 0.68)',
+  heroAccent: '#B4E35A',
+  onHeroAccent: '#0B2A10',
 };
