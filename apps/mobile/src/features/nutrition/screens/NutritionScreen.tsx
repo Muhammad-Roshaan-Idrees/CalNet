@@ -1,7 +1,8 @@
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { AppIcon, AppIconButton, AppText, Reveal, Screen } from '@/components/ui';
+import { AppCard, AppIcon, AppIconButton, AppText, BottomSheet, ListRow, MonthCalendar, Reveal, Screen } from '@/components/ui';
 import { useSession } from '@/features/auth/providers/session-provider';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { addDaysToKey, formatDayLabel, formatShortWeekday, fromDateKey, getTodayKey } from '@/lib/dates';
@@ -26,6 +27,9 @@ export function NutritionScreen() {
   const store = useNutritionStore();
   const [date, setDate] = useState(getTodayKey);
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
+  const [isCalendarOpen, setCalendarOpen] = useState(false);
+  const router = useRouter();
+  const loggedDates = new Set(store.entries.map((entry) => entry.date));
 
   const targets = account?.targets ?? DEFAULT_TARGETS;
   const totals = store.getTotalsForDate(date);
@@ -40,7 +44,10 @@ export function NutritionScreen() {
           <AppText variant="largeTitle" accessibilityRole="header">
             {formatDayLabel(date)}
           </AppText>
-          <AppIconButton icon="add" variant="filled" accessibilityLabel="Add food" onPress={() => setSheet({ meal: nextMeal })} />
+          <View style={styles.headerActions}>
+            <AppIconButton icon="calendar" variant="tonal" accessibilityLabel="Pick a date" onPress={() => setCalendarOpen(true)} />
+            <AppIconButton icon="add" variant="filled" accessibilityLabel="Add food" onPress={() => setSheet({ meal: nextMeal })} />
+          </View>
         </View>
 
         <DayStrip selectedDate={date} targetCalories={targets.calories} onSelect={setDate} />
@@ -65,7 +72,26 @@ export function NutritionScreen() {
           {/* Keyed by day so each date starts with its own glasses. */}
           <WaterRow key={date} />
         </Reveal>
+
+        <Reveal order={4}>
+          <AppCard isList>
+            <ListRow title="My foods" subtitle="Recipes and packets you added" leadingIcon="nutrition" onPress={() => router.push('/nutrition/my-foods')} />
+            <ListRow title="Meal plan" subtitle="Plan the coming days" leadingIcon="calendar" onPress={() => router.push('/nutrition/meal-plan')} />
+            <ListRow title="Goals & history" subtitle="Targets and how weeks went" leadingIcon="target" onPress={() => router.push('/nutrition/goals')} />
+          </AppCard>
+        </Reveal>
       </Screen>
+      <BottomSheet isOpen={isCalendarOpen} onClose={() => setCalendarOpen(false)} title="Go to a day" subtitle="Dots mark days with food logged">
+        <MonthCalendar
+          selected={date}
+          latest={getTodayKey()}
+          markedDates={loggedDates}
+          onSelect={(day) => {
+            setDate(day);
+            setCalendarOpen(false);
+          }}
+        />
+      </BottomSheet>
       {sheet ? <FoodSheet date={date} initialMeal={sheet.meal} entry={sheet.entry} onClose={() => setSheet(null)} /> : null}
     </>
   );
@@ -81,7 +107,8 @@ function DayStrip({ selectedDate, targetCalories, onSelect }: DayStripProps) {
   return (
     <View style={styles.strip}>
       {WEEK_OFFSETS.map((offset) => {
-        const day = addDaysToKey(getTodayKey(), offset);
+        const lastDay = selectedDate < addDaysToKey(getTodayKey(), -6) ? addDaysToKey(selectedDate, 3) : getTodayKey();
+        const day = addDaysToKey(lastDay, offset);
         const isSelected = day === selectedDate;
         const share = Math.min(getTotalsForDate(day).calories / targetCalories, 1);
         return (
@@ -206,6 +233,7 @@ function WaterRow() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerActions: { flexDirection: 'row', gap: SPACING.sm },
   strip: { flexDirection: 'row', justifyContent: 'space-between', marginHorizontal: -SPACING.xs },
   day: { flex: 1, alignItems: 'center', paddingVertical: SPACING.sm, paddingBottom: SPACING.md, borderRadius: RADIUS.lg },
   dayTrack: { width: 22, height: 4, borderRadius: 2, marginTop: SPACING.xs, overflow: 'hidden' },

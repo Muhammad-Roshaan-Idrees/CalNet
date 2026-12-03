@@ -1,4 +1,4 @@
-export type MuscleGroup = 'chest' | 'back' | 'legs' | 'shoulders' | 'arms' | 'core' | 'cardio';
+export type MuscleGroup = 'chest' | 'back' | 'legs' | 'shoulders' | 'arms' | 'core' | 'cardio' | 'flexibility';
 
 export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   chest: 'Chest',
@@ -8,6 +8,7 @@ export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   arms: 'Arms',
   core: 'Core',
   cardio: 'Cardio',
+  flexibility: 'Flexibility',
 };
 
 export type Equipment = 'none' | 'dumbbells' | 'barbell' | 'machine' | 'band';

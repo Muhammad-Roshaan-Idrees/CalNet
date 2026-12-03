@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 /** Same values as the app (apps/mobile/src/features/fitness/fitness-types.ts). */
-export const MUSCLE_GROUPS = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio"] as const
+export const MUSCLE_GROUPS = ["chest", "back", "legs", "shoulders", "arms", "core", "cardio", "flexibility"] as const
 export const EQUIPMENT = ["none", "dumbbells", "barbell", "machine", "band"] as const
 export const MEASURES = ["reps", "time"] as const
 export const LEVELS = ["beginner", "intermediate", "advanced"] as const
@@ -33,6 +33,7 @@ export const MUSCLE_GROUP_LABELS: Record<MuscleGroup, string> = {
   arms: "Arms",
   core: "Core",
   cardio: "Cardio",
+  flexibility: "Flexibility",
 }
 
 export const EQUIPMENT_LABELS: Record<Equipment, string> = {
