@@ -1,5 +1,6 @@
 # CalNet Admin
 
+
 The admin console for CalNet, served at **admin.calnet.tech** (reachable by URL only; the public site doesn't link to it). Admins manage users, the food and exercise catalogues, the app release offered on calnet.tech, the site settings and the admin team, and can review every change in the activity log.
 
 All data comes from Supabase. The rules (who may see or change what) are enforced by the database in [`supabase/migrations/0005_admin_panel.sql`](../../supabase/migrations/0005_admin_panel.sql); this website only hides what a person can't use. See [`supabase/README.md`](../../supabase/README.md) for the one-time setup and the access levels.
