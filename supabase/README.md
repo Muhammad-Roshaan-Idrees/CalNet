@@ -24,6 +24,7 @@ Supabase dashboard → **SQL Editor** → **New query** → paste the whole file
 | **`0005_admin_panel.sql`** | **Admin panel:** admin team and roles, activity log, user suspension, food and exercise catalogue, app releases, site settings, APK storage bucket |
 | **`0006_seed_catalogue.sql`** | **Starter data:** the 33 foods and 18 exercises the app ships with, published |
 | **`0007_admin_dashboard_stats.sql`** | **Dashboard numbers:** active users, funnel, activity levels, countries, average target, team activity |
+| **`0008_website_forms.sql`** | **Website forms:** release wishlist (`waitlist_signups`) and feedback (`site_feedback`); visitors can only add, admins can read. Stores entries, does not send emails |
 
 ## Admin panel setup (once)
 
