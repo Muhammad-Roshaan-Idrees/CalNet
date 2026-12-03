@@ -61,8 +61,10 @@ async function send(rpc: string, body: unknown): Promise<void> {
 document.querySelectorAll<HTMLFormElement>('[data-site-form]').forEach((form) => {
   const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
   const errorText = form.querySelector<HTMLElement>('[data-form-error]');
-  const done = form.parentElement?.querySelector<HTMLElement>('[data-form-done]');
-  if (!button || !errorText || !done) return;
+  const body = form.querySelector<HTMLElement>('[data-form-body]');
+  const done = form.querySelector<HTMLElement>('[data-form-done]');
+  const wishes = form.querySelector<HTMLFieldSetElement>('[data-wishes]');
+  if (!button || !errorText || !body || !done) return;
   const buttonLabel = button.textContent;
   button.disabled = false;
 
@@ -70,6 +72,12 @@ document.querySelectorAll<HTMLFormElement>('[data-site-form]').forEach((form) =>
     errorText.textContent = message;
     errorText.hidden = message === '';
   };
+
+  // Correcting a field clears its error straight away.
+  form.addEventListener('input', (event) => {
+    (event.target as HTMLElement).removeAttribute('aria-invalid');
+    showError('');
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -94,8 +102,9 @@ document.querySelectorAll<HTMLFormElement>('[data-site-form]').forEach((form) =>
         const { rpc, body } = toRequest(form.dataset.siteForm, data);
         await send(rpc, body);
       }
-      form.reset();
-      form.hidden = true;
+      body.hidden = true;
+      // The chosen wishes stay visible, but can't be changed any more.
+      if (wishes) wishes.disabled = true;
       done.hidden = false;
       done.focus();
     } catch (error) {
@@ -106,3 +115,55 @@ document.querySelectorAll<HTMLFormElement>('[data-site-form]').forEach((form) =>
     }
   });
 });
+
+/** On large screens the wishlist email sits under the heading; on smaller ones, after the tiles. */
+function initWishlistLayout(): void {
+  const slot = document.querySelector<HTMLElement>('[data-email-slot]');
+  const block = document.querySelector<HTMLElement>('[data-email-block]');
+  const form = block?.closest('form');
+  if (!slot || !block || !form) return;
+  const isLarge = window.matchMedia('(min-width: 1024px)');
+  const place = () => (isLarge.matches ? slot : form).append(block);
+  place();
+  isLarge.addEventListener('change', place);
+}
+
+function initFeedback(): void {
+  const dialog = document.querySelector<HTMLDialogElement>('[data-feedback]');
+  const opener = document.querySelector<HTMLButtonElement>('[data-feedback-open]');
+  const form = dialog?.querySelector('form');
+  if (!dialog || !opener || !form) return;
+  opener.hidden = false;
+
+  const open = () => {
+    if (dialog.open) return;
+    const body = form.querySelector<HTMLElement>('[data-form-body]');
+    const done = form.querySelector<HTMLElement>('[data-form-done]');
+    if (body?.hidden && done) {
+      // Sent last time: start a fresh one.
+      form.reset();
+      body.hidden = false;
+      done.hidden = true;
+    }
+    dialog.showModal();
+  };
+
+  opener.addEventListener('click', open);
+  dialog.querySelector('[data-feedback-close]')?.addEventListener('click', () => dialog.close());
+  // A click on the dialog element itself, outside its box, is a click on the backdrop.
+  dialog.addEventListener('mousedown', (event) => {
+    const box = dialog.getBoundingClientRect();
+    const isInside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    if (event.target === dialog && !isInside) dialog.close();
+  });
+  document.querySelectorAll('a[href="#feedback"]').forEach((link) =>
+    link.addEventListener('click', (event) => {
+      event.preventDefault();
+      open();
+    }),
+  );
+  if (window.location.hash === '#feedback') open();
+}
+
+initWishlistLayout();
+initFeedback();

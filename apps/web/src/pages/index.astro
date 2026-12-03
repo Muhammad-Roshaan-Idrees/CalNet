@@ -1,5 +1,4 @@
 ---
-import Community from '@/components/home/Community.astro';
 import CtaBand from '@/components/home/CtaBand.astro';
 import Faq from '@/components/home/Faq.astro';
 import Features from '@/components/home/Features.astro';
@@ -7,6 +6,7 @@ import Hero from '@/components/home/Hero.astro';
 import HowItWorks from '@/components/home/HowItWorks.astro';
 import PlanSection from '@/components/home/PlanSection.astro';
 import Principles from '@/components/home/Principles.astro';
+import Wishlist from '@/components/home/Wishlist.astro';
 import { FAQ } from '@/data/faq';
 import { LATEST_RELEASE } from '@/data/release';
 import { SITE } from '@/data/site';
@@ -43,7 +43,7 @@ const structuredData = {
   <HowItWorks />
   <PlanSection />
   <Principles />
+  <Wishlist />
   <Faq />
-  <Community />
   <CtaBand />
 </Layout>
