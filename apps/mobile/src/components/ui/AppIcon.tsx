@@ -23,6 +23,7 @@ const ICONS = {
   chevronLeft: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
   chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
   close: { ios: 'xmark', android: 'close', web: 'close' },
+  cycling: { ios: 'bicycle', android: 'directions_bike', web: 'directions_bike' },
   delete: { ios: 'trash', android: 'delete', web: 'delete' },
   edit: { ios: 'pencil', android: 'edit', web: 'edit' },
   error: { ios: 'exclamationmark.circle.fill', android: 'error', web: 'error' },
@@ -45,6 +46,7 @@ const ICONS = {
   search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
   star: { ios: 'star.fill', android: 'star', web: 'star' },
   sparkles: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
+  swim: { ios: 'figure.pool.swim', android: 'pool', web: 'pool' },
   target: { ios: 'target', android: 'target', web: 'target' },
   timer: { ios: 'timer', android: 'timer', web: 'timer' },
   trophy: { ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' },
@@ -52,6 +54,8 @@ const ICONS = {
   video: { ios: 'video.fill', android: 'videocam', web: 'videocam' },
   visibility: { ios: 'eye', android: 'visibility', web: 'visibility' },
   visibilityOff: { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' },
+  walk: { ios: 'figure.walk', android: 'directions_walk', web: 'directions_walk' },
+  water: { ios: 'drop.fill', android: 'water_drop', web: 'water_drop' },
 } as const satisfies Record<string, SymbolName>;
 
 export type IconName = keyof typeof ICONS;

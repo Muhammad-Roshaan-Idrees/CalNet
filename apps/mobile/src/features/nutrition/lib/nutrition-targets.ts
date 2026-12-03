@@ -87,3 +87,6 @@ export function calculatePlan(profile: UserProfile): NutritionPlan {
     targets: calculateSuggestedTargets(profile),
   };
 }
+
+/** Stand-in until the account's own targets have loaded. */
+export const DEFAULT_TARGETS: NutritionTargets = { calories: 2000, proteinGrams: 120, carbsGrams: 230, fatGrams: 60 };
