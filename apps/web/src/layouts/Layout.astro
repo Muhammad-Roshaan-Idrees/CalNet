@@ -1,6 +1,7 @@
 ---
 import '@/styles/global.css';
 
+import Feedback from '@/components/Feedback.astro';
 import Footer from '@/components/Footer.astro';
 import Header from '@/components/Header.astro';
 import { SITE } from '@/data/site';
@@ -74,6 +75,7 @@ const organization = {
       <slot />
     </main>
     <Footer showCta={Astro.url.pathname !== '/'} />
+    <Feedback />
     <script>
       import '@/scripts/site';
       import '@/scripts/live-content';

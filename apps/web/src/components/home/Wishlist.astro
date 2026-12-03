@@ -1,0 +1,143 @@
+---
+import { Image } from 'astro:assets';
+
+import expertsPhoto from '@/assets/onboarding-experts.jpg';
+import nutritionPhoto from '@/assets/onboarding-nutrition.jpg';
+
+import Icon, { type IconName } from '../Icon.astro';
+
+type Wish = { value: string; icon: IconName; title: string; text: string; photo?: ImageMetadata; photoClass?: string; class?: string };
+
+// Values match join_waitlist() in supabase/migrations/0008_website_forms.sql.
+const WISHES: Wish[] = [
+  {
+    value: 'ai_scan',
+    icon: 'sparkles',
+    title: 'AI food scan',
+    text: 'One photo of your plate, calories estimated.',
+    photo: nutritionPhoto,
+    photoClass: 'object-[62%_78%]',
+    class: 'max-sm:col-span-2 max-sm:min-h-52 sm:row-span-2',
+  },
+  { value: 'nutrition', icon: 'utensils', title: 'Food diary', text: 'Desi meals, logged in seconds.' },
+  { value: 'fitness', icon: 'dumbbell', title: 'Workout plans', text: 'Your week, every set and rep.' },
+  {
+    value: 'experts',
+    icon: 'stethoscope',
+    title: 'Expert sessions',
+    text: 'Video calls with verified experts.',
+    photo: expertsPhoto,
+    photoClass: 'object-[40%_22%]',
+  },
+  { value: 'iphone', icon: 'smartphone', title: 'CalNet on iPhone', text: 'The same app, on iOS.' },
+];
+---
+
+<section id="wishlist" class="scroll-mt-10 py-16 sm:py-24 lg:py-32">
+  <form data-site-form="wishlist" method="post" novalidate class="container-page grid items-center gap-10 lg:grid-cols-[0.82fr_1.18fr] lg:gap-16">
+    <div class="max-lg:text-center" data-reveal>
+      <p class="eyebrow">Wishlist</p>
+      <h2 class="mt-3 text-[2rem] leading-[1.08] font-extrabold text-ink sm:text-[3rem]">
+        Pick what you want. Hear when it lands.
+      </h2>
+      <p class="mt-5 max-w-md leading-relaxed text-ink-2 max-lg:mx-auto sm:text-lg">
+        Choose the features you’re waiting for. We’ll email you when they’re released.
+      </p>
+
+      <!-- Large screens keep the email here; on phones it follows the tiles. -->
+      <div class="mt-9 max-lg:hidden" data-email-slot></div>
+    </div>
+
+    <fieldset data-wishes class="min-w-0" data-reveal style="--reveal-delay:80ms">
+      <legend class="sr-only">Features you want to hear about</legend>
+      <div class="grid grid-cols-2 gap-3 sm:auto-rows-[10.75rem] sm:gap-4">
+        {
+          WISHES.map((wish) => (
+            <label
+              class:list={[
+                'group relative flex min-h-40 cursor-pointer flex-col justify-end overflow-hidden rounded-[var(--radius-panel)] p-4 transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 sm:min-h-0 sm:p-5',
+                'ring-1 ring-line has-checked:ring-[3px] has-checked:ring-leaf has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-leaf',
+                wish.photo ? 'bg-teal-deep text-white' : 'bg-white text-ink shadow-soft hover:shadow-lift',
+                wish.class,
+              ]}
+            >
+              <input type="checkbox" name="interests" value={wish.value} class="sr-only" />
+              {wish.photo ? (
+                <>
+                  <Image
+                    src={wish.photo}
+                    alt=""
+                    width={720}
+                    class:list={['absolute inset-0 size-full object-cover transition-transform duration-700 ease-[var(--ease-out-soft)] group-hover:scale-105', wish.photoClass]}
+                  />
+                  <span aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-teal-deep via-teal-deep/60 to-teal-deep/5" />
+                </>
+              ) : null}
+              <span
+                class:list={[
+                  'absolute top-4 left-4 flex size-10 items-center justify-center rounded-2xl sm:top-5 sm:left-5',
+                  wish.photo ? 'bg-white/90 text-teal' : 'bg-leaf-soft text-leaf',
+                ]}
+              >
+                <Icon name={wish.icon} size={20} />
+              </span>
+              <span
+                class:list={[
+                  'absolute top-4 right-4 flex size-8 items-center justify-center rounded-full ring-1 transition-colors duration-200 sm:top-5 sm:right-5',
+                  'group-has-checked:bg-leaf group-has-checked:text-white group-has-checked:ring-leaf',
+                  wish.photo ? 'bg-teal-deep/50 text-white ring-white/50' : 'bg-white text-ink-2 ring-line-strong',
+                ]}
+              >
+                <Icon name="plus" size={16} strokeWidth={2.25} class="group-has-checked:hidden" />
+                <Icon name="check" size={16} strokeWidth={2.75} class="hidden group-has-checked:block" />
+              </span>
+              <span class="relative font-display text-base leading-tight font-bold sm:text-lg">{wish.title}</span>
+              <span class:list={['relative mt-1 text-sm leading-snug', wish.photo ? 'text-white/85' : 'text-ink-2']}>{wish.text}</span>
+            </label>
+          ))
+        }
+      </div>
+    </fieldset>
+
+    <div data-email-block class="mx-auto w-full max-w-lg lg:mx-0">
+      <div data-form-body>
+        <label for="wish-email" class="text-sm font-semibold text-ink">Your email</label>
+        <div class="mt-2 flex items-center gap-2 rounded-full bg-white p-1.5 pl-5 shadow-soft ring-1 ring-line-strong transition-shadow focus-within:ring-2 focus-within:ring-leaf has-[[aria-invalid]]:ring-2 has-[[aria-invalid]]:ring-fat">
+          <input
+            id="wish-email"
+            name="email"
+            type="email"
+            required
+            maxlength="254"
+            autocomplete="email"
+            placeholder="you@example.com"
+            class="h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none placeholder:text-ink-3 focus-visible:outline-none"
+          />
+          <button type="submit" disabled class="h-11 shrink-0 rounded-full bg-teal px-5 font-semibold text-white transition-colors hover:bg-teal-deep disabled:opacity-60 sm:px-7">Notify me</button>
+        </div>
+        <p data-form-error role="alert" hidden class="mt-3 text-left text-sm font-medium text-fat"></p>
+
+        <details class="group/wish mt-4 text-left">
+          <summary class="inline-flex cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-leaf [&::-webkit-details-marker]:hidden">
+            <Icon name="plus" size={15} strokeWidth={2.25} class="transition-transform group-open/wish:rotate-45" />
+            Wish for something else
+          </summary>
+          <textarea
+            name="wish"
+            rows="2"
+            maxlength="500"
+            aria-label="What else do you wish CalNet had?"
+            placeholder="I wish CalNet could…"
+            class="mt-3 w-full rounded-2xl bg-white px-4 py-3 text-base text-ink ring-1 ring-line-strong outline-none placeholder:text-ink-3 focus:ring-2 focus:ring-leaf"></textarea>
+        </details>
+        <p class="mt-4 text-left text-sm text-ink-3">Release news only. <a class="underline underline-offset-4 hover:text-ink" href="/privacy">Privacy policy</a></p>
+        <noscript><p class="mt-2 text-sm text-ink-2">This form needs JavaScript.</p></noscript>
+        <div class="absolute -left-[9999px]" aria-hidden="true"><label>Leave this empty <input name="website" tabindex="-1" autocomplete="off" /></label></div>
+      </div>
+      <div data-form-done hidden tabindex="-1" class="flex items-center gap-4 text-left outline-none">
+        <span class="flex size-12 shrink-0 items-center justify-center rounded-full bg-leaf text-white"><Icon name="check" size={24} strokeWidth={2.75} /></span>
+        <p class="text-ink-2"><strong class="block font-display text-xl text-ink">You’re on the list.</strong>We’ll email you when there’s a release.</p>
+      </div>
+    </div>
+  </form>
+</section>
