@@ -8,31 +8,35 @@ import Button from './Button.astro';
 import Icon from './Icon.astro';
 ---
 
-<!-- A floating frosted-glass bar; it gains a deeper shadow once the page scrolls. -->
-<header data-header class="group fixed inset-x-0 top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
-  <!-- Optional one-line notice, set in the admin console (Site settings). Hidden when empty. -->
-  <div data-announcement hidden class="mx-auto mb-2 flex max-w-6xl justify-center">
-    <p class="glass-strong inline-flex max-w-full items-center gap-2 rounded-full px-4 py-1.5 text-center text-[0.8125rem] font-medium text-ink">
-      <span class="size-1.5 shrink-0 rounded-full bg-leaf" aria-hidden="true"></span>
-      <span data-announcement-text class="truncate"></span>
-    </p>
-  </div>
-  <nav
-    aria-label="Main"
-    class="glass mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full pr-2 pl-4 transition-shadow duration-300 group-data-[scrolled=true]:shadow-[inset_0_1px_0_rgb(255_255_255/0.8),0_14px_40px_-14px_rgb(12_35_40/0.22)] sm:h-16 sm:pl-5"
+<!--
+  Full-width bar: clear at the top of the page, frosted glass with a visible edge once it
+  scrolls (or the menu is open). The glass is its own layer so it never affects the content.
+-->
+<header data-header class="group fixed inset-x-0 top-0 z-50">
+  <div
+    aria-hidden="true"
+    class="absolute inset-0 -z-10 border-b border-ink/15 bg-white/65 opacity-0 shadow-[inset_0_-1px_0_rgb(255_255_255/0.9),0_12px_32px_-16px_rgb(12_35_40/0.22)] backdrop-blur-xl backdrop-saturate-150 transition-opacity duration-300 group-data-[scrolled=true]:opacity-100"
   >
-    <a href="/" class="flex items-center rounded-lg p-1" aria-label="CalNet home">
-      <Image src={logo} alt="CalNet" height={36} densities={[1, 2]} class="h-8 w-auto sm:h-9" loading="eager" />
+  </div>
+
+  <!-- Optional one-line notice, set in the admin console (Site settings). Hidden when empty. -->
+  <div data-announcement hidden class="bg-teal px-5 py-2 text-center text-[0.8125rem] font-medium text-white">
+    <p data-announcement-text class="truncate"></p>
+  </div>
+
+  <nav aria-label="Main" class="flex h-16 items-center justify-between px-5 sm:h-[4.5rem] sm:px-8 md:grid md:grid-cols-[1fr_auto_1fr] lg:px-12">
+    <a href="/" class="justify-self-start rounded-lg" aria-label="CalNet home">
+      <Image src={logo} alt="CalNet" height={40} densities={[1, 2]} class="h-9 w-auto sm:h-10" loading="eager" />
     </a>
 
-    <ul class="hidden items-center gap-1 rounded-full bg-ink/[0.045] p-1 ring-1 ring-ink/[0.04] md:flex">
+    <ul class="hidden items-center gap-8 md:flex lg:gap-10">
       {
         NAV_LINKS.map((link) => (
           <li>
             <a
               href={link.href}
               data-nav-link
-              class="block rounded-full px-4 py-2 text-[0.9375rem] font-medium text-ink-2 transition-[background-color,color,box-shadow] duration-200 hover:bg-white/75 hover:text-ink hover:shadow-[0_1px_2px_rgb(12_35_40/0.05)] aria-[current=true]:bg-white aria-[current=true]:text-teal aria-[current=true]:shadow-[0_1px_2px_rgb(12_35_40/0.06),0_6px_16px_-6px_rgb(12_35_40/0.18)]"
+              class="relative block py-2 text-[0.9375rem] font-medium text-ink-2 transition-colors duration-200 after:absolute after:inset-x-0 after:bottom-0.5 after:h-0.5 after:origin-left after:scale-x-0 after:rounded-full after:bg-leaf after:transition-transform after:duration-300 hover:text-ink hover:after:scale-x-100 aria-[current=true]:text-teal aria-[current=true]:after:scale-x-100"
             >
               {link.label}
             </a>
@@ -41,13 +45,13 @@ import Icon from './Icon.astro';
       }
     </ul>
 
-    <div class="flex items-center gap-1.5">
+    <div class="flex items-center gap-1.5 justify-self-end">
       <Button href="/download" icon="download" iconPosition="start" size="sm" class="sm:hidden">Get the app</Button>
       <Button href="/download" icon="download" iconPosition="start" class="max-sm:hidden">Get the app</Button>
       <button
         type="button"
         data-menu-toggle
-        class="inline-flex size-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-white/70 md:hidden"
+        class="-mr-2 inline-flex size-10 items-center justify-center rounded-full text-ink md:hidden"
         aria-expanded="false"
         aria-controls="mobile-menu"
         aria-label="Open menu"
@@ -58,16 +62,12 @@ import Icon from './Icon.astro';
     </div>
   </nav>
 
-  <div id="mobile-menu" data-menu hidden class="glass-strong mx-auto mt-2 max-w-6xl rounded-3xl p-2 md:hidden">
-    <ul class="flex flex-col">
+  <div id="mobile-menu" data-menu hidden class="border-t border-ink/10 bg-white/90 px-5 pb-3 md:hidden">
+    <ul class="divide-y divide-line">
       {
         NAV_LINKS.map((link) => (
           <li>
-            <a
-              href={link.href}
-              data-menu-link
-              class="flex items-center justify-between rounded-2xl px-4 py-3.5 text-base font-medium text-ink transition-colors hover:bg-white/80"
-            >
+            <a href={link.href} data-menu-link class="flex items-center justify-between py-4 text-base font-medium text-ink">
               {link.label}
               <Icon name="arrowRight" size={18} class="text-ink-3" />
             </a>
