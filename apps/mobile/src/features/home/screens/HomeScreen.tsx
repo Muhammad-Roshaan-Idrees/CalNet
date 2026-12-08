@@ -2,11 +2,12 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { AppIcon, AppText, HeroScreen, ProgressBar, Reveal, SectionHeader, TrendChart } from '@/components/ui';
+import { AppIcon, AppText, HeroScreen, ProgressBar, Reveal, SectionHeader, TrendChart, type IconName } from '@/components/ui';
 import { SHOW_PROTOTYPE_DATA } from '@/config/dev-flags';
 import { useSession } from '@/features/auth/providers/session-provider';
 import { ActivitySheet } from '@/features/fitness/components/ActivitySheet';
 import { TodayWorkoutCard } from '@/features/fitness/components/TodayWorkoutCard';
+import { useFitnessPrototype } from '@/features/fitness/providers/fitness-prototype-provider';
 import { FoodSheet } from '@/features/nutrition/components/FoodSheet';
 import { getRemainingCalories, MACROS } from '@/features/nutrition/lib/nutrient-math';
 import { DEFAULT_TARGETS } from '@/features/nutrition/lib/nutrition-targets';
@@ -35,6 +36,9 @@ const MEAL_SHARES: readonly { meal: MealType; label: string; share: number }[] =
 const PROTOTYPE_WEIGHT_OFFSETS = [2.4, 2.1, 2.2, 1.6, 1.2, 1.3, 0.7, 0.4, 0] as const;
 
 type OpenSheet = 'food' | 'activity';
+
+const WATER_GOAL = 8;
+const MEAL_LABELS: Record<MealType, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snacks: 'Snack' };
 
 /** The day at a glance, with everything worth logging one tap away. */
 export function HomeScreen() {
@@ -139,6 +143,20 @@ export function HomeScreen() {
         </Reveal>
 
         <Reveal order={1} style={styles.section}>
+          <SectionHeader title="Quick actions" />
+          <QuickActions />
+        </Reveal>
+
+        <Reveal order={1} style={styles.duo}>
+          <NextMealCard
+            meal={nextMeal}
+            caloriesLeft={Math.round(getRemainingCalories(totals, targets))}
+            onAdd={() => setSheet('food')}
+          />
+          <WaterCard />
+        </Reveal>
+
+        <Reveal order={1} style={styles.section}>
           <SectionHeader title="Today’s workout" />
           <TodayWorkoutCard />
         </Reveal>
@@ -180,6 +198,116 @@ export function HomeScreen() {
       {sheet === 'food' ? <FoodSheet date={today} initialMeal={nextMeal} onClose={() => setSheet(null)} /> : null}
       {sheet === 'activity' ? <ActivitySheet weightKg={weightKg} onClose={() => setSheet(null)} /> : null}
     </>
+  );
+}
+
+/** Shortcuts to the things people do most, one tap from Home. */
+function QuickActions() {
+  const { colors } = useAppTheme();
+  const router = useRouter();
+  const { todaysPlan, openWorkout } = useFitnessPrototype();
+  const actions: { icon: IconName; label: string; onPress: () => void }[] = [
+    { icon: 'play', label: 'Start workout', onPress: () => openWorkout(todaysPlan) },
+    { icon: 'scale', label: 'Log weight', onPress: () => router.push('/fitness/progress') },
+    { icon: 'calendar', label: 'Meal plan', onPress: () => router.push('/nutrition/meal-plan') },
+    { icon: 'nutrition', label: 'My foods', onPress: () => router.push('/nutrition/my-foods') },
+    { icon: 'library', label: 'Exercises', onPress: () => router.push('/fitness/exercises') },
+    { icon: 'trophy', label: 'Progress', onPress: () => router.push('/fitness/progress') },
+    { icon: 'target', label: 'Goals', onPress: () => router.push('/nutrition/goals') },
+    { icon: 'history', label: 'History', onPress: () => router.push('/fitness/history') },
+  ];
+
+  return (
+    <View style={styles.quickGrid}>
+      {actions.map((action) => (
+        <Pressable
+          key={action.label}
+          onPress={action.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+          style={({ pressed }) => [styles.quick, { opacity: pressed ? 0.6 : 1 }]}
+        >
+          <View style={[styles.quickIcon, { backgroundColor: colors.primarySoft }]}>
+            <AppIcon name={action.icon} color={colors.onPrimarySoft} />
+          </View>
+          <AppText variant="caption" tone="secondary" align="center" numberOfLines={1}>
+            {action.label}
+          </AppText>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+/** The next meal not logged yet, with what's left of today's calories. */
+function NextMealCard({ meal, caloriesLeft, onAdd }: { meal: MealType; caloriesLeft: number; onAdd: () => void }) {
+  const { colors } = useAppTheme();
+  return (
+    <Pressable
+      onPress={onAdd}
+      accessibilityRole="button"
+      accessibilityLabel={`Add ${MEAL_LABELS[meal].toLowerCase()}`}
+      style={({ pressed }) => [styles.small, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.75 : 1 }]}
+    >
+      <View style={styles.smallTop}>
+        <AppIcon name="nutrition" size={18} color={colors.accent} />
+        <AppText variant="footnote" tone="secondary">
+          Up next
+        </AppText>
+      </View>
+      <AppText variant="heading">{MEAL_LABELS[meal]}</AppText>
+      <AppText variant="footnote" tone="secondary" isNumeric>
+        {caloriesLeft > 0 ? `${caloriesLeft} kcal left today` : 'Daily target reached'}
+      </AppText>
+      <View style={[styles.smallAction, { backgroundColor: colors.accentSoft }]}>
+        <AppIcon name="add" size={16} color={colors.accent} />
+        <AppText variant="footnoteStrong" style={{ color: colors.accent }}>
+          Add food
+        </AppText>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Today's glasses with quick + and −. */
+function WaterCard() {
+  const { colors } = useAppTheme();
+  const [glasses, setGlasses] = useState(SHOW_PROTOTYPE_DATA ? 3 : 0);
+  return (
+    <View style={[styles.small, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+      <View style={styles.smallTop}>
+        <AppIcon name="water" size={18} color={colors.protein} />
+        <AppText variant="footnote" tone="secondary">
+          Water
+        </AppText>
+      </View>
+      <AppText variant="heading" isNumeric>
+        {glasses}
+        <AppText variant="footnote" tone="tertiary">
+          {' '}
+          / {WATER_GOAL} glasses
+        </AppText>
+      </AppText>
+      <ProgressBar progress={glasses / WATER_GOAL} color={colors.protein} height={6} accessibilityLabel={`${glasses} of ${WATER_GOAL} glasses`} />
+      <View style={styles.waterButtons}>
+        <Pressable
+          onPress={() => setGlasses(Math.max(0, glasses - 1))}
+          accessibilityRole="button"
+          accessibilityLabel="Remove a glass"
+          style={[styles.waterButton, { backgroundColor: colors.surfaceMuted }]}
+        >
+          <AppIcon name="minus" size={18} color={colors.textSecondary} />
+        </Pressable>
+        <Pressable
+          onPress={() => setGlasses(Math.min(20, glasses + 1))}
+          accessibilityRole="button"
+          accessibilityLabel="Add a glass"
+          style={[styles.waterButton, styles.flex, { backgroundColor: colors.protein }]}
+        >
+          <AppIcon name="add" size={18} color={colors.onPrimary} />
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
@@ -270,6 +398,15 @@ const styles = StyleSheet.create({
   macro: { flex: 1, gap: SPACING.sm },
   macroText: { gap: 1 },
   section: { gap: SPACING.md },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: SPACING.lg },
+  quick: { width: '25%', alignItems: 'center', gap: SPACING.xs },
+  quickIcon: { width: 56, height: 56, borderRadius: RADIUS.xl, alignItems: 'center', justifyContent: 'center' },
+  duo: { flexDirection: 'row', gap: SPACING.sm },
+  small: { flex: 1, gap: SPACING.xs, padding: SPACING.lg, borderRadius: RADIUS.xl, borderWidth: StyleSheet.hairlineWidth },
+  smallTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
+  smallAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 36, marginTop: 'auto', borderRadius: RADIUS.pill },
+  waterButtons: { flexDirection: 'row', gap: SPACING.sm, marginTop: 'auto', paddingTop: SPACING.xs },
+  waterButton: { width: 44, height: 36, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row', gap: SPACING.sm },
   targetLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', zIndex: 1 },
   column: { flex: 1, alignItems: 'center', gap: SPACING.sm },
