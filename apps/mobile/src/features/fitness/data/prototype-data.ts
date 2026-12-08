@@ -1,7 +1,7 @@
 import type { IconName } from '@/components/ui';
 import { addDaysToKey, getTodayKey } from '@/lib/dates';
 
-import type { WorkoutPlan } from '../fitness-types';
+import type { Equipment, WorkoutPlan } from '../fitness-types';
 
 /** Sample content for the UI prototype (SHOW_PROTOTYPE_DATA). The user's own records replace it later. */
 
@@ -147,3 +147,82 @@ export const PROTOTYPE_RECORDS = [
 export function formatClock(minutes: number): string {
   return new Date(2000, 0, 1, Math.floor(minutes / 60), minutes % 60).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 }
+
+/* ---------------------------------------------------------------------------------------
+ * Training profile from the questionnaire, the week plan and progress (client flow).
+ * ------------------------------------------------------------------------------------- */
+
+export type TrainingGoal = 'lose-fat' | 'build-muscle' | 'get-fitter' | 'stay-healthy';
+export type TrainingLevel = 'beginner' | 'intermediate' | 'advanced';
+export type Limitation = 'knees' | 'lower-back' | 'shoulders' | 'wrists';
+
+export const TRAINING_GOALS: readonly { value: TrainingGoal; label: string; description: string; icon: IconName }[] = [
+  { value: 'lose-fat', label: 'Lose fat', description: 'More movement, steady strength work', icon: 'fire' },
+  { value: 'build-muscle', label: 'Build muscle', description: 'Heavier sets, more rest', icon: 'exercise' },
+  { value: 'get-fitter', label: 'Get fitter', description: 'Stamina and everyday strength', icon: 'run' },
+  { value: 'stay-healthy', label: 'Stay healthy', description: 'Light, regular and easy to keep', icon: 'sparkles' },
+];
+
+export const TRAINING_LEVELS: readonly { value: TrainingLevel; label: string; description: string }[] = [
+  { value: 'beginner', label: 'Beginner', description: 'New, or back after a long break' },
+  { value: 'intermediate', label: 'Intermediate', description: 'Training on and off for months' },
+  { value: 'advanced', label: 'Advanced', description: 'Training regularly for a year or more' },
+];
+
+export const LIMITATIONS: readonly { value: Limitation; label: string }[] = [
+  { value: 'knees', label: 'Knees' },
+  { value: 'lower-back', label: 'Lower back' },
+  { value: 'shoulders', label: 'Shoulders' },
+  { value: 'wrists', label: 'Wrists' },
+];
+
+export const SESSION_LENGTHS = [20, 30, 45, 60] as const;
+
+export type FitnessProfile = {
+  goal: TrainingGoal;
+  daysPerWeek: number;
+  sessionMinutes: number;
+  equipment: Equipment[];
+  level: TrainingLevel;
+  limitations: Limitation[];
+  notes: string;
+};
+
+export const PROTOTYPE_FITNESS_PROFILE: FitnessProfile = {
+  goal: 'lose-fat',
+  daysPerWeek: 4,
+  sessionMinutes: 45,
+  equipment: ['dumbbells'],
+  level: 'beginner',
+  limitations: ['knees'],
+  notes: '',
+};
+
+export type Intensity = 'Light' | 'Moderate' | 'Hard';
+
+/** How each sample plan reads in the week list. */
+export const PLAN_DETAILS: Record<string, { type: string; intensity: Intensity }> = {
+  'push-day': { type: 'Upper body', intensity: 'Moderate' },
+  'leg-day': { type: 'Lower body', intensity: 'Hard' },
+  'home-core': { type: 'Core', intensity: 'Light' },
+};
+
+export function getPlanDetails(planId: string): { type: string; intensity: Intensity } {
+  return PLAN_DETAILS[planId] ?? { type: 'Full body', intensity: 'Moderate' };
+}
+
+/** Sample weigh-ins as kilograms above the current weight, days ago → offset. */
+export const PROTOTYPE_WEIGH_IN_OFFSETS: readonly [number, number][] = [
+  [56, 3.1], [49, 2.8], [42, 2.6], [35, 2.0], [28, 1.7], [21, 1.4], [14, 0.9], [7, 0.6], [0, 0],
+];
+
+export type BodyMeasurement = { id: string; date: string; waistCm: number | null; hipsCm: number | null; armCm: number | null };
+
+export const PROTOTYPE_MEASUREMENTS: readonly BodyMeasurement[] = [
+  { id: 'm1', date: daysAgo(28), waistCm: 92, hipsCm: 101, armCm: 31 },
+  { id: 'm2', date: daysAgo(14), waistCm: 90.5, hipsCm: 100, armCm: 31.5 },
+  { id: 'm3', date: daysAgo(1), waistCm: 89, hipsCm: 99, armCm: 32 },
+];
+
+/** Weekly goal pace for the weight chart, kilograms a week (negative = losing). */
+export const WEIGHT_PACE_KG_PER_WEEK = -0.5;

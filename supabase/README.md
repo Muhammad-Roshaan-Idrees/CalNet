@@ -25,6 +25,18 @@ Supabase dashboard → **SQL Editor** → **New query** → paste the whole file
 | **`0006_seed_catalogue.sql`** | **Starter data:** the 33 foods and 18 exercises the app ships with, published |
 | **`0007_admin_dashboard_stats.sql`** | **Dashboard numbers:** active users, funnel, activity levels, countries, average target, team activity |
 | **`0008_website_forms.sql`** | **Website forms:** release wishlist (`waitlist_signups`) and feedback (`site_feedback`); visitors can only add, admins can read. Stores entries, does not send emails |
+| **`0009_flexibility_exercises.sql`** | **Stretches:** adds the `flexibility` muscle group and 3 starter stretches |
+| **`0010_nutrition_tracking.sql`** | **Nutrition:** personal foods, food diary, meal plans (copy a day, add to diary once), water, nutrition target history |
+| **`0011_fitness_tracking.sql`** | **Fitness:** workout plans and exercises, schedule (with overlap check), sessions and sets, activities, goals, personal records view |
+| **`0012_notifications_experts_feedback.sql`** | **Notifications and experts:** in-app notifications, push tokens, admin announcements, expert applications (private `expert-documents` bucket, admin review), in-app feedback, email change sync |
+| **`0013_training_profile_measurements.sql`** | **Training questionnaire and measurements:** `fit_profiles` (goal, level, days a week, session length, equipment, limitations) and waist / hips / arm on `body_measurements`, with weights logged from Progress |
+
+Run 0009 → 0013 in order after 0008. Each one is safe to run again.
+
+## Change-email setup (once, after 0012)
+
+1. Supabase → **Authentication → Sign In / Providers → Email**: turn on **Secure email change** (a code goes to both the old and the new address).
+2. **Authentication → Emails → Change Email Address**: subject `Confirm your new CalNet email`, paste `templates/change-email.html` as the body. It shows the 6-digit code (`{{ .Token }}`), which the app asks for.
 
 ## Admin panel setup (once)
 
