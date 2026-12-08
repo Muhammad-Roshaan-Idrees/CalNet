@@ -50,13 +50,16 @@ export default function AppLayout() {
               <Stack.Screen name="fitness/schedule" options={{ title: 'Schedule' }} />
               <Stack.Screen name="fitness/history" options={{ title: 'Workout history' }} />
               <Stack.Screen name="fitness/goals" options={{ title: 'Fitness goals' }} />
+              <Stack.Screen name="fitness/progress" options={{ title: 'Progress' }} />
+              <Stack.Screen name="fitness/exercises" options={{ title: 'Exercise library' }} />
+              <Stack.Screen name="fitness/questionnaire" options={{ title: 'Training questionnaire' }} />
               <Stack.Screen name="account/weight" options={{ title: 'Weight history' }} />
               <Stack.Screen name="account/email" options={{ title: 'Change email' }} />
               <Stack.Screen name="account/expert" options={{ title: 'Become an expert' }} />
               <Stack.Screen name="account/help" options={{ title: 'Help & feedback' }} />
             </Stack>
             <WorkoutSheet />
-          <WorkoutSummarySheet />
+            <WorkoutSummarySheet />
           </FitnessPrototypeProvider>
         </MealPlanProvider>
       </NotificationsProvider>

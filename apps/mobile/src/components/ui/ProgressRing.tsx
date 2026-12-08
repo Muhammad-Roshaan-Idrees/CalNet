@@ -10,11 +10,13 @@ type ProgressRingProps = {
   size: number;
   strokeWidth: number;
   color?: string;
+  /** Unfilled part of the ring; defaults to the theme track. */
+  trackColor?: string;
   children?: ReactNode;
   accessibilityLabel: string;
 };
 
-export function ProgressRing({ progress, size, strokeWidth, color, children, accessibilityLabel }: ProgressRingProps) {
+export function ProgressRing({ progress, size, strokeWidth, color, trackColor, children, accessibilityLabel }: ProgressRingProps) {
   const { colors } = useAppTheme();
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -35,7 +37,7 @@ export function ProgressRing({ progress, size, strokeWidth, color, children, acc
           cx={size / 2}
           cy={size / 2}
           r={radius}
-          stroke={colors.progressTrack}
+          stroke={trackColor ?? colors.progressTrack}
           strokeWidth={strokeWidth}
           fill="none"
         />
