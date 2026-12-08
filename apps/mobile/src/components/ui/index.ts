@@ -16,6 +16,7 @@ export { HeroScreen } from './HeroScreen';
 export { TrendChart } from './TrendChart';
 export { EmptyState } from './EmptyState';
 export { ListRow } from './ListRow';
+export { MonoLabel } from './MonoLabel';
 export { MonthCalendar } from './MonthCalendar';
 export { ProgressBar } from './ProgressBar';
 export { ProgressRing } from './ProgressRing';
