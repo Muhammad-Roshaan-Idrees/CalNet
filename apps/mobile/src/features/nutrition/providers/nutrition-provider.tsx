@@ -221,7 +221,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
       }
     }
 
-    const { data: catalogData, error: catalogError } = await db
+    const { data: catalogData, error: catalogError } = await supabase
       .from('catalog_foods')
       .select(CATALOG_FOOD_COLUMNS)
       .eq('is_published', true)
@@ -229,7 +229,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
 
     let nextCatalog = stateRef.current.catalogFoods;
     if (catalogError) {
-      reportSyncError('Offline — showing cached food catalogue.');
+      reportSyncError('Offline. Showing saved foods.');
     } else if (Array.isArray(catalogData) && catalogData.length > 0) {
       nextCatalog = catalogData.map(toCatalogFood);
       setCatalogFoods(nextCatalog);
@@ -244,7 +244,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
 
     const pendingDiary = await hasPendingDiary(user.id);
     const [{ data: diaryData, error: diaryError }, { data: userFoodsData, error: userFoodsError }] = await Promise.all([
-      db
+      supabase
         .from('diary_entries')
         .select(DIARY_ENTRY_COLUMNS)
         .eq('user_id', user.id)
@@ -254,7 +254,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
     ]);
 
     if (diaryError || userFoodsError) {
-      reportSyncError('Offline — showing cached nutrition diary.');
+      reportSyncError('Offline. Showing saved diary.');
     }
 
     let nextEntries = stateRef.current.entries;
@@ -337,7 +337,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
           await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
           const result = await commitDiaryUpsert(user.id, created.id, [toEntryRow(user.id, created)]);
           if (result.status === 'saved') toast.success('Meal logged');
-          else if (result.status === 'queued') toast.info('Saved offline — will sync');
+          else if (result.status === 'queued') toast.info('Saved on device');
           else {
             toast.error('Could not log food.');
             void refresh();
@@ -363,7 +363,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
             created.map((item) => toEntryRow(user.id, item)),
           );
           if (result.status === 'saved') toast.success('Meals logged');
-          else if (result.status === 'queued') toast.info('Saved offline — will sync');
+          else if (result.status === 'queued') toast.info('Saved on device');
           else {
             toast.error('Could not log foods.');
             void refresh();
@@ -387,7 +387,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
           await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
           const result = await commitDiaryUpsert(user.id, updated.id, [toEntryRow(user.id, updated)]);
           if (result.status === 'saved') toast.success('Entry updated');
-          else if (result.status === 'queued') toast.info('Updated offline — will sync');
+          else if (result.status === 'queued') toast.info('Updated on device');
           else {
             toast.error('Could not update entry.');
             void refresh();
@@ -406,7 +406,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
           await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
           const result = await commitDiaryDelete(user.id, entryId);
           if (result.status === 'saved') toast.success('Entry deleted');
-          else if (result.status === 'queued') toast.info('Deleted offline — will sync');
+          else if (result.status === 'queued') toast.info('Removed on device');
           else {
             toast.error('Could not delete entry.');
             void refresh();

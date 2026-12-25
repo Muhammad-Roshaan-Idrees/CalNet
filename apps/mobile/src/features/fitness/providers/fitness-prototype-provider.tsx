@@ -435,7 +435,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
 
           const result = await commitWorkoutSave(user.id, sessionId, sessionRow, setRows);
           if (result.status === 'saved') toast.success('Workout saved');
-          else if (result.status === 'queued') toast.info('Saved offline — will sync');
+          else if (result.status === 'queued') toast.info('Saved on device');
           else {
             toast.error('Could not save workout.');
             void loadAll();
@@ -456,7 +456,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
             await persistCache(user.id, { sessions: nextSessions });
             const result = await commitWorkoutDelete(user.id, id);
             if (result.status === 'saved') toast.success('Workout deleted');
-            else if (result.status === 'queued') toast.info('Deleted offline — will sync');
+            else if (result.status === 'queued') toast.info('Removed on device');
             else {
               toast.error('Could not delete workout.');
               void loadAll();
@@ -774,7 +774,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           };
           const result = await commitWorkoutSave(user.id, sessionId, sessionRow, []);
           if (result.status === 'saved') toast.success('Workout logged');
-          else if (result.status === 'queued') toast.info('Saved offline — will sync');
+          else if (result.status === 'queued') toast.info('Saved on device');
           else {
             toast.error('Could not log workout.');
             void loadAll();

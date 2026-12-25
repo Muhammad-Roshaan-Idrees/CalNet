@@ -52,7 +52,7 @@ export function ExpertApplicationScreen() {
       setLoading(false);
       return;
     }
-    const { data, error: loadError } = await db
+    const { data, error: loadError } = await supabase
       .from('expert_applications')
       .select('id, status, rejection_reason, submitted_at')
       .eq('user_id', user.id)
