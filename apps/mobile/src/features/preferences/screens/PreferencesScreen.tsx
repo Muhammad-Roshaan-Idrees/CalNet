@@ -103,7 +103,7 @@ function SectionHeader({ title, description }: { title: string; description: str
 
 const PREVIEW = {
   light: { background: '#F7F9F8', surface: '#FFFFFF', line: '#C6D2CE' },
-  dark: { background: '#061417', surface: '#12292E', line: '#29464C' },
+  dark: { background: '#13262B', surface: '#1A3036', line: '#2C474D' },
 } as const;
 
 function AppearanceCard({

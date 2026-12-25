@@ -14,6 +14,7 @@
         "backgroundImage": "./assets/images/app-icon/adaptive-icon-background.png",
         "monochromeImage": "./assets/images/app-icon/adaptive-icon-monochrome.png"
       },
+      "googleServicesFile": "./google-services.json",
       "predictiveBackGestureEnabled": false,
       "package": "com.calnet.app"
     },
@@ -35,7 +36,10 @@
           }
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "@react-native-google-signin/google-signin",
+      "expo-notifications",
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -43,6 +47,16 @@
     },
     "ios": {
       "bundleIdentifier": "com.calnet.app"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "6851493d-422e-410c-9f46-efeba0aeceab"
+      }
     }
   }
 }

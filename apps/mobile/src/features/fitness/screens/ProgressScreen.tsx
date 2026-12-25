@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase/client';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 
@@ -22,7 +23,7 @@ import { addDaysToKey, formatShortWeekday, fromDateKey, getTodayKey, getWeekdayI
 import { RADIUS, SPACING } from '@/theme';
 
 import { findExercise } from '../data/exercise-library';
-import { PROTOTYPE_RECORDS, WEEKLY_SESSION_GOAL, WEIGHT_PACE_KG_PER_WEEK, type BodyMeasurement } from '../data/prototype-data';
+import { WEEKLY_SESSION_GOAL, WEIGHT_PACE_KG_PER_WEEK, type BodyMeasurement } from '../data/prototype-data';
 import { useFitnessPrototype } from '../providers/fitness-prototype-provider';
 
 type Period = 'weekly' | 'monthly';
@@ -380,29 +381,66 @@ function MeasurementSheet({ latest, onClose }: { latest?: BodyMeasurement; onClo
   );
 }
 
+type PersonalRecordRow = {
+  exercise_slug: string;
+  exercise_name: string;
+  weight_kg: number | null;
+  reps: number | null;
+  duration_seconds: number | null;
+  session_date: string;
+};
+
 function StrengthSection() {
   const { colors } = useAppTheme();
+  const [records, setRecords] = useState<PersonalRecordRow[]>([]);
+
+  useEffect(() => {
+    void (async () => {
+      const { data } = await (supabase as any)
+        .from('fit_personal_records')
+        .select('exercise_slug, exercise_name, weight_kg, reps, duration_seconds, session_date')
+        .limit(10);
+      if (Array.isArray(data)) setRecords(data as PersonalRecordRow[]);
+    })();
+  }, []);
+
   return (
     <View style={styles.section}>
       <SectionHeader title="Personal records" />
-      <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-        {PROTOTYPE_RECORDS.map((record, index) => (
-          <View key={record.exerciseId} style={[styles.record, index > 0 ? { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth } : null]}>
-            <AppIcon name="trophy" color={colors.warning} />
-            <AppText variant="body" style={styles.flex} numberOfLines={1}>
-              {findExercise(record.exerciseId)?.name}
-            </AppText>
-            <View style={styles.recordValue}>
-              <AppText variant="bodyStrong" isNumeric>
-                {record.value}
-              </AppText>
-              <AppText variant="caption" tone="success" isNumeric>
-                {record.change}
-              </AppText>
-            </View>
-          </View>
-        ))}
-      </View>
+      {records.length === 0 ? (
+        <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <AppText variant="callout" tone="secondary">
+            Complete a workout to start tracking your personal records.
+          </AppText>
+        </View>
+      ) : (
+        <View style={[styles.list, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          {records.map((record, index) => {
+            const label =
+              record.weight_kg != null
+                ? `${record.weight_kg} kg × ${record.reps ?? 0}`
+                : record.duration_seconds != null
+                  ? `${record.duration_seconds} s`
+                  : `${record.reps ?? 0} reps`;
+            return (
+              <View key={record.exercise_slug} style={[styles.record, index > 0 ? { borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth } : null]}>
+                <AppIcon name="trophy" color={colors.warning} />
+                <AppText variant="body" style={styles.flex} numberOfLines={1}>
+                  {findExercise(record.exercise_slug)?.name ?? record.exercise_name}
+                </AppText>
+                <View style={styles.recordValue}>
+                  <AppText variant="bodyStrong" isNumeric>
+                    {label}
+                  </AppText>
+                  <AppText variant="caption" tone="secondary" isNumeric>
+                    {record.session_date}
+                  </AppText>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
     </View>
   );
 }

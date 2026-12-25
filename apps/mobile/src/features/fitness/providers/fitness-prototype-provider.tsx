@@ -1,50 +1,43 @@
-import { createContext, use, useMemo, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { SHOW_PROTOTYPE_DATA } from '@/config/dev-flags';
-import { useSession } from '@/features/auth/providers/session-provider';
-import { addDaysToKey, getTodayKey } from '@/lib/dates';
-import { createId } from '@/lib/mock-network';
+import { useToast } from '@/components/ui';
+import { addDaysToKey, fromDateKey, getTodayKey, getWeekdayIndex } from '@/lib/dates';
+import { supabase } from '@/lib/supabase/client';
+import { createUuid } from '@/lib/uuid';
 
 import {
   ACTIVITY_KINDS,
-  PROTOTYPE_ACTIVITIES,
-  PROTOTYPE_FITNESS_PROFILE,
-  PROTOTYPE_MEASUREMENTS,
-  PROTOTYPE_WEIGH_IN_OFFSETS,
-  PROTOTYPE_GOALS,
-  PROTOTYPE_PLANS,
-  PROTOTYPE_SCHEDULE,
-  PROTOTYPE_SESSIONS,
-  PROTOTYPE_SESSIONS_DONE,
+  type ActivityKind,
   type ActivityRecord,
   type BodyMeasurement,
-  type FitnessProfile,
   type FitnessGoal,
+  type FitnessProfile,
+  type GoalKind,
   type ScheduledWorkout,
   type SessionRecord,
 } from '../data/prototype-data';
-import type { WorkoutPlan } from '../fitness-types';
+import type { Equipment, Weekday, WorkoutPlan } from '../fitness-types';
+
+const db = supabase as any;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const asUuid = (id: string | null | undefined) => (id && UUID_RE.test(id) ? id : null);
 
 type ActiveWorkout = { plan: WorkoutPlan; startedAt: number };
 export type NewActivity = Omit<ActivityRecord, 'id' | 'calories'>;
 export type WeighIn = { date: string; kg: number };
-export type SuggestionState = 'open' | 'accepted' | 'dismissed';
 
 type FitnessPrototype = {
   plans: WorkoutPlan[];
-  todaysPlan: WorkoutPlan;
+  todaysPlan: WorkoutPlan | null;
   isTodayDone: boolean;
   sessionsDone: number;
   sessions: SessionRecord[];
   schedule: ScheduledWorkout[];
   activities: ActivityRecord[];
   goals: FitnessGoal[];
-  /** The running workout, kept while its sheet is closed so it can be resumed. */
   activeWorkout: ActiveWorkout | null;
-  /** Finished sets as "exerciseIndex-setIndex". */
   doneSets: ReadonlySet<string>;
   isWorkoutOpen: boolean;
-  /** The workout just finished, shown as a summary until dismissed. */
   lastSession: SessionRecord | null;
   openWorkout: (plan: WorkoutPlan) => void;
   closeWorkout: () => void;
@@ -60,51 +53,248 @@ type FitnessPrototype = {
   deleteActivity: (id: string) => void;
   saveGoal: (goal: FitnessGoal) => void;
   deleteGoal: (id: string) => void;
-  /** Answers from the training questionnaire; null until it is filled in. */
   fitnessProfile: FitnessProfile | null;
   saveFitnessProfile: (profile: FitnessProfile) => void;
   weighIns: WeighIn[];
   logWeight: (kg: number) => void;
   measurements: BodyMeasurement[];
   saveMeasurement: (measurement: Omit<BodyMeasurement, 'id' | 'date'>) => void;
-  suggestion: SuggestionState;
-  setSuggestion: (state: SuggestionState) => void;
-  /** Adds a workout done without the timer, e.g. at the gym. */
   recordWorkout: (planName: string, minutes: number, date: string) => void;
-  /** Calories burned on a day from activities and finished workouts. */
   getBurnedCalories: (date: string) => number;
 };
 
 const FitnessPrototypeContext = createContext<FitnessPrototype | null>(null);
-const sample = <T,>(items: readonly T[]): T[] => (SHOW_PROTOTYPE_DATA ? [...items] : []);
 
-/** In-memory fitness state shared by Home and Fitness for the UI prototype. Nothing is saved. */
+function toDateKey(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+/** Supabase-backed fitness state shared by Home and Fitness. */
 export function FitnessPrototypeProvider({ children }: { children: ReactNode }) {
-  const { account } = useSession();
-  const [fitnessProfile, setFitnessProfile] = useState<FitnessProfile | null>(SHOW_PROTOTYPE_DATA ? PROTOTYPE_FITNESS_PROFILE : null);
-  const [weighIns, setWeighIns] = useState<WeighIn[]>(() => {
-    const current = account?.profile?.weightKg ?? 70;
-    const today = getTodayKey();
-    return SHOW_PROTOTYPE_DATA
-      ? PROTOTYPE_WEIGH_IN_OFFSETS.map(([days, offset]) => ({ date: addDaysToKey(today, -days), kg: Math.round((current + offset) * 10) / 10 }))
-      : [];
-  });
-  const [measurements, setMeasurements] = useState(() => sample(PROTOTYPE_MEASUREMENTS));
-  const [suggestion, setSuggestion] = useState<SuggestionState>('open');
-  const [plans, setPlans] = useState<WorkoutPlan[]>(() => [...PROTOTYPE_PLANS]);
-  const [sessionsDone, setSessionsDone] = useState(SHOW_PROTOTYPE_DATA ? PROTOTYPE_SESSIONS_DONE : 0);
-  const [isTodayDone, setTodayDone] = useState(false);
-  const [sessions, setSessions] = useState(() => sample(PROTOTYPE_SESSIONS));
-  const [schedule, setSchedule] = useState(() => sample(PROTOTYPE_SCHEDULE));
-  const [activities, setActivities] = useState(() => sample(PROTOTYPE_ACTIVITIES));
-  const [goals, setGoals] = useState(() => sample(PROTOTYPE_GOALS));
+  const toast = useToast();
+  const [fitnessProfile, setFitnessProfile] = useState<FitnessProfile | null>(null);
+  const [weighIns, setWeighIns] = useState<WeighIn[]>([]);
+  const [measurements, setMeasurements] = useState<BodyMeasurement[]>([]);
+  const [plans, setPlans] = useState<WorkoutPlan[]>([]);
+  const [sessions, setSessions] = useState<SessionRecord[]>([]);
+  const [schedule, setSchedule] = useState<ScheduledWorkout[]>([]);
+  const [activities, setActivities] = useState<ActivityRecord[]>([]);
+  const [goals, setGoals] = useState<FitnessGoal[]>([]);
   const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(null);
   const [doneSets, setDoneSets] = useState<ReadonlySet<string>>(new Set());
   const [isWorkoutOpen, setWorkoutOpen] = useState(false);
   const [lastSession, setLastSession] = useState<SessionRecord | null>(null);
 
+  const loadAll = useCallback(async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setFitnessProfile(null);
+      setWeighIns([]);
+      setMeasurements([]);
+      setPlans([]);
+      setSessions([]);
+      setSchedule([]);
+      setActivities([]);
+      setGoals([]);
+      return;
+    }
+
+    const [
+      { data: profileRow },
+      { data: planRows },
+      { data: planExRows },
+      { data: scheduleRows },
+      { data: sessionRows },
+      { data: setRows },
+      { data: activityRows },
+      { data: goalRows },
+      { data: measRows },
+    ] = await Promise.all([
+      db.from('fit_profiles').select('*').eq('user_id', user.id).maybeSingle(),
+      db.from('fit_plans').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
+      db.from('fit_plan_exercises').select('*').eq('user_id', user.id).order('position', { ascending: true }),
+      db.from('fit_schedule').select('*').eq('user_id', user.id).order('scheduled_date', { ascending: true }),
+      db.from('fit_sessions').select('*').eq('user_id', user.id).order('session_date', { ascending: false }).limit(200),
+      db.from('fit_session_sets').select('session_id, is_done').eq('user_id', user.id),
+      db.from('fit_activities').select('*').eq('user_id', user.id).order('activity_date', { ascending: false }).limit(200),
+      db.from('fit_goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+      supabase.from('body_measurements').select('*').eq('user_id', user.id).order('recorded_at', { ascending: true }).limit(200),
+    ]);
+
+    if (profileRow) {
+      setFitnessProfile({
+        goal: profileRow.goal,
+        level: profileRow.level,
+        daysPerWeek: Number(profileRow.days_per_week),
+        sessionMinutes: Number(profileRow.session_minutes),
+        equipment: (profileRow.equipment ?? []) as Equipment[],
+        limitations: profileRow.limitations ?? [],
+        notes: profileRow.notes ?? '',
+      });
+    } else {
+      setFitnessProfile(null);
+    }
+
+    if (Array.isArray(planRows)) {
+      const exByPlan = new Map<string, any[]>();
+      if (Array.isArray(planExRows)) {
+        for (const ex of planExRows) {
+          const list = exByPlan.get(ex.plan_id) ?? [];
+          list.push(ex);
+          exByPlan.set(ex.plan_id, list);
+        }
+      }
+      setPlans(
+        planRows.map((p: any) => ({
+          id: p.id,
+          name: p.name,
+          weekdays: (p.weekdays ?? []) as Weekday[],
+          exercises: (exByPlan.get(p.id) ?? []).map((ex: any) => ({
+            exerciseId: ex.exercise_slug,
+            sets: Number(ex.sets),
+            target: Number(ex.target),
+            restSeconds: Number(ex.rest_seconds),
+          })),
+        })),
+      );
+    }
+
+    if (Array.isArray(scheduleRows)) {
+      setSchedule(
+        scheduleRows.map((s: any) => ({
+          id: s.id,
+          planId: s.plan_id,
+          date: s.scheduled_date,
+          startMinutes: Number(s.start_minutes),
+        })),
+      );
+    }
+
+    if (Array.isArray(sessionRows)) {
+      const counts = new Map<string, { done: number; total: number }>();
+      if (Array.isArray(setRows)) {
+        for (const st of setRows) {
+          const entry = counts.get(st.session_id) ?? { done: 0, total: 0 };
+          entry.total += 1;
+          if (st.is_done) entry.done += 1;
+          counts.set(st.session_id, entry);
+        }
+      }
+      setSessions(
+        sessionRows.map((s: any) => {
+          const stat = counts.get(s.id) ?? { done: 0, total: 0 };
+          return {
+            id: s.id,
+            planName: s.plan_name,
+            date: s.session_date,
+            durationSeconds: Number(s.duration_seconds ?? 0),
+            setsDone: stat.done,
+            setsTotal: stat.total,
+            calories: Number(s.calories ?? 0),
+            records: [],
+          };
+        }),
+      );
+    }
+
+    if (Array.isArray(activityRows)) {
+      setActivities(
+        activityRows.map((a: any) => ({
+          id: a.id,
+          kind: a.kind as ActivityKind,
+          name: a.name ?? undefined,
+          minutes: Number(a.minutes),
+          distanceKm: a.distance_km == null ? null : Number(a.distance_km),
+          calories: Number(a.calories ?? 0),
+          date: a.activity_date,
+        })),
+      );
+    }
+
+    if (Array.isArray(goalRows)) {
+      setGoals(
+        goalRows.map((g: any) => ({
+          id: g.id,
+          kind: g.kind as GoalKind,
+          title: g.title,
+          start: Number(g.start_value ?? 0),
+          current: Number(g.current_value ?? 0),
+          target: Number(g.target_value),
+          targetDate: g.target_date ?? null,
+          status: g.status === 'paused' ? 'paused' : 'active',
+        })),
+      );
+    }
+
+    if (Array.isArray(measRows)) {
+      const nextWeighIns: WeighIn[] = [];
+      const nextBody: BodyMeasurement[] = [];
+      for (const m of measRows as any[]) {
+        const date = toDateKey(m.recorded_at);
+        if (m.weight_kg != null) nextWeighIns.push({ date, kg: Number(m.weight_kg) });
+        if (m.waist_cm != null || m.hips_cm != null || m.arm_cm != null) {
+          nextBody.push({
+            id: m.id,
+            date,
+            waistCm: m.waist_cm == null ? null : Number(m.waist_cm),
+            hipsCm: m.hips_cm == null ? null : Number(m.hips_cm),
+            armCm: m.arm_cm == null ? null : Number(m.arm_cm),
+          });
+        }
+      }
+      setWeighIns(nextWeighIns);
+      setMeasurements(nextBody);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadAll();
+    });
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) void loadAll();
+      else void loadAll();
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [loadAll]);
+
   const value = useMemo<FitnessPrototype>(() => {
-    const todaysPlan = plans.find((plan) => plan.id === PROTOTYPE_PLANS[0].id) ?? plans[0] ?? PROTOTYPE_PLANS[0];
+    const today = getTodayKey();
+    const weekStart = addDaysToKey(today, -6);
+    const scheduledToday = schedule.find((item) => item.date === today);
+    const todayWeekday = getWeekdayIndex(fromDateKey(today)) as Weekday;
+    const todaysPlan =
+      (scheduledToday ? plans.find((plan) => plan.id === scheduledToday.planId) : undefined) ??
+      plans.find((plan) => plan.weekdays.includes(todayWeekday)) ??
+      null;
+    const sessionsDone = sessions.filter((s) => s.date >= weekStart && s.date <= today).length;
+    const isTodayDone = sessions.some((s) => s.date === today);
+
+    const persistPlan = async (plan: WorkoutPlan, planId: string) => {
+      const { error } = await db.rpc('save_fit_plan', {
+        p_plan_id: planId,
+        p_name: plan.name.trim(),
+        p_weekdays: plan.weekdays,
+        p_exercises: plan.exercises.map((ex) => ({
+          id: createUuid(),
+          exercise_slug: ex.exerciseId,
+          exercise_name: ex.exerciseId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          sets: ex.sets,
+          target: ex.target,
+          rest_seconds: ex.restSeconds,
+        })),
+      });
+      return !error;
+    };
+
     return {
       plans,
       todaysPlan,
@@ -135,64 +325,330 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
       finishWorkout: () => {
         if (!activeWorkout) return;
         const { plan, startedAt } = activeWorkout;
-        const durationSeconds = Math.max(60, Math.round((Date.now() - startedAt) / 1000));
+        const endedAt = Date.now();
+        const durationSeconds = Math.max(60, Math.round((endedAt - startedAt) / 1000));
+        const sessionId = createUuid();
+        const setsTotal = plan.exercises.reduce((sum, exercise) => sum + exercise.sets, 0);
+        const calories = Math.round((durationSeconds / 60) * 5 + doneSets.size * 4);
         const session: SessionRecord = {
-          id: createId('session'),
+          id: sessionId,
           planName: plan.name,
-          date: getTodayKey(),
+          date: today,
           durationSeconds,
           setsDone: doneSets.size,
-          setsTotal: plan.exercises.reduce((sum, exercise) => sum + exercise.sets, 0),
-          // About 5 kcal a minute for a mixed strength session; the real figure comes from MET values.
-          calories: Math.round((durationSeconds / 60) * 5 + doneSets.size * 4),
-          records: doneSets.size >= 3 ? ['Dumbbell bench press 25 kg × 6'] : [],
+          setsTotal,
+          calories,
+          records: [],
         };
+        const finishedSets = new Set(doneSets);
         setSessions((current) => [session, ...current]);
         setLastSession(session);
-        setSessionsDone((count) => count + 1);
-        if (plan.id === todaysPlan.id) setTodayDone(true);
         setActiveWorkout(null);
         setDoneSets(new Set());
         setWorkoutOpen(false);
+
+        void (async () => {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return;
+          const { error: sessionError } = await db.from('fit_sessions').insert({
+            id: sessionId,
+            user_id: user.id,
+            plan_id: asUuid(plan.id),
+            plan_name: plan.name.slice(0, 60),
+            session_date: today,
+            started_at: new Date(startedAt).toISOString(),
+            ended_at: new Date(endedAt).toISOString(),
+            duration_seconds: durationSeconds,
+            calories,
+            status: 'completed',
+          });
+          if (sessionError) {
+            toast.error('Could not save workout.');
+            void loadAll();
+            return;
+          }
+
+          const setRows: any[] = [];
+          plan.exercises.forEach((ex, exIndex) => {
+            for (let s = 0; s < ex.sets; s += 1) {
+              setRows.push({
+                id: createUuid(),
+                user_id: user.id,
+                session_id: sessionId,
+                exercise_slug: ex.exerciseId,
+                exercise_name: ex.exerciseId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+                set_number: s + 1,
+                reps: ex.target,
+                is_done: finishedSets.has(`${exIndex}-${s}`),
+              });
+            }
+          });
+          if (setRows.length > 0) {
+            const { error: setsError } = await db.from('fit_session_sets').insert(setRows);
+            if (setsError) {
+              toast.error('Workout saved, but sets failed to sync.');
+              return;
+            }
+          }
+          toast.success('Workout saved');
+        })();
       },
       dismissSummary: () => setLastSession(null),
-      deleteSession: (id) => setSessions((current) => current.filter((session) => session.id !== id)),
-      savePlan: (plan) =>
-        setPlans((current) => (current.some((item) => item.id === plan.id) ? current.map((item) => (item.id === plan.id ? plan : item)) : [...current, plan])),
+      deleteSession: (id) => {
+        setSessions((current) => current.filter((session) => session.id !== id));
+        if (asUuid(id)) {
+          void (async () => {
+            const { error } = await db.from('fit_sessions').delete().eq('id', id);
+            if (error) {
+              toast.error('Could not delete workout.');
+              void loadAll();
+            } else {
+              toast.success('Workout deleted');
+            }
+          })();
+        }
+      },
+      savePlan: (plan) => {
+        const id = asUuid(plan.id) ?? createUuid();
+        const normalized: WorkoutPlan = { ...plan, id };
+        setPlans((current) => (current.some((item) => item.id === id) ? current.map((item) => (item.id === id ? normalized : item)) : [...current, normalized]));
+        void (async () => {
+          const ok = await persistPlan(normalized, id);
+          if (!ok) {
+            toast.error('Could not save workout plan.');
+            void loadAll();
+          } else {
+            toast.success('Workout plan saved');
+          }
+        })();
+      },
       deletePlan: (id) => {
         setPlans((current) => current.filter((plan) => plan.id !== id));
         setSchedule((current) => current.filter((workout) => workout.planId !== id));
+        if (asUuid(id)) {
+          void (async () => {
+            const { error } = await db.from('fit_plans').delete().eq('id', id);
+            if (error) {
+              toast.error('Could not delete workout plan.');
+              void loadAll();
+            } else {
+              toast.success('Workout plan deleted');
+            }
+          })();
+        }
       },
-      scheduleWorkout: (workout) => setSchedule((current) => [...current, { ...workout, id: createId('scheduled') }]),
-      unscheduleWorkout: (id) => setSchedule((current) => current.filter((workout) => workout.id !== id)),
+      scheduleWorkout: (workout) => {
+        const id = createUuid();
+        const targetPlanId = asUuid(workout.planId);
+        if (!targetPlanId) {
+          toast.error('Save the workout plan before scheduling it.');
+          return;
+        }
+        const created: ScheduledWorkout = { ...workout, id, planId: targetPlanId };
+        setSchedule((current) => [...current, created]);
+        void (async () => {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return;
+          const { error } = await db.from('fit_schedule').insert({
+            id,
+            user_id: user.id,
+            plan_id: targetPlanId,
+            scheduled_date: workout.date,
+            start_minutes: workout.startMinutes,
+            duration_minutes: 30,
+          });
+          if (error) {
+            toast.error('Could not schedule workout.');
+            void loadAll();
+          } else {
+            toast.success('Workout scheduled');
+          }
+        })();
+      },
+      unscheduleWorkout: (id) => {
+        setSchedule((current) => current.filter((workout) => workout.id !== id));
+        if (asUuid(id)) {
+          void (async () => {
+            const { error } = await db.from('fit_schedule').delete().eq('id', id);
+            if (error) {
+              toast.error('Could not remove scheduled workout.');
+              void loadAll();
+            } else {
+              toast.success('Removed from schedule');
+            }
+          })();
+        }
+      },
       saveActivity: (activity, weightKg, id) => {
         const metValue = ACTIVITY_KINDS.find((option) => option.value === activity.kind)?.metValue ?? 5;
-        const record: ActivityRecord = { ...activity, id: id ?? createId('activity'), calories: Math.round((metValue * weightKg * activity.minutes) / 60) };
+        const recordId = asUuid(id) ?? createUuid();
+        const record: ActivityRecord = {
+          ...activity,
+          id: recordId,
+          calories: Math.round((metValue * weightKg * activity.minutes) / 60),
+        };
         setActivities((current) =>
           (id ? current.map((item) => (item.id === id ? record : item)) : [record, ...current]).sort((first, second) => second.date.localeCompare(first.date)),
         );
+        void (async () => {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return;
+          const { error } = await db.from('fit_activities').upsert({
+            id: record.id,
+            user_id: user.id,
+            kind: record.kind,
+            name: record.kind === 'other' ? (record.name?.trim() || 'Other activity') : (record.name ?? null),
+            activity_date: record.date,
+            minutes: record.minutes,
+            distance_km: record.distanceKm,
+            calories: record.calories,
+          });
+          if (error) {
+            toast.error('Could not save activity.');
+            void loadAll();
+          } else {
+            toast.success('Activity saved');
+          }
+        })();
       },
-      deleteActivity: (id) => setActivities((current) => current.filter((activity) => activity.id !== id)),
-      saveGoal: (goal) =>
-        setGoals((current) => (current.some((item) => item.id === goal.id) ? current.map((item) => (item.id === goal.id ? goal : item)) : [...current, goal])),
-      deleteGoal: (id) => setGoals((current) => current.filter((goal) => goal.id !== id)),
+      deleteActivity: (id) => {
+        setActivities((current) => current.filter((activity) => activity.id !== id));
+        if (asUuid(id)) {
+          void (async () => {
+            const { error } = await db.from('fit_activities').delete().eq('id', id);
+            if (error) {
+              toast.error('Could not delete activity.');
+              void loadAll();
+            } else {
+              toast.success('Activity deleted');
+            }
+          })();
+        }
+      },
+      saveGoal: (goal) => {
+        const id = asUuid(goal.id) ?? createUuid();
+        const normalized: FitnessGoal = { ...goal, id };
+        setGoals((current) => (current.some((item) => item.id === id) ? current.map((item) => (item.id === id ? normalized : item)) : [normalized, ...current]));
+        void (async () => {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return;
+          const { error } = await db.from('fit_goals').upsert({
+            id: normalized.id,
+            user_id: user.id,
+            kind: normalized.kind,
+            title: normalized.title.trim(),
+            start_value: normalized.start,
+            current_value: normalized.current,
+            target_value: normalized.target,
+            target_date: normalized.targetDate,
+            status: normalized.status,
+          });
+          if (error) {
+            toast.error('Could not save goal.');
+            void loadAll();
+          } else {
+            toast.success('Goal saved');
+          }
+        })();
+      },
+      deleteGoal: (id) => {
+        setGoals((current) => current.filter((goal) => goal.id !== id));
+        if (asUuid(id)) {
+          void (async () => {
+            const { error } = await db.from('fit_goals').delete().eq('id', id);
+            if (error) {
+              toast.error('Could not delete goal.');
+              void loadAll();
+            } else {
+              toast.success('Goal deleted');
+            }
+          })();
+        }
+      },
       fitnessProfile,
-      saveFitnessProfile: setFitnessProfile,
+      saveFitnessProfile: (profile) => {
+        setFitnessProfile(profile);
+        void (async () => {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return;
+          const { error } = await db.from('fit_profiles').upsert({
+            user_id: user.id,
+            goal: profile.goal,
+            level: profile.level,
+            days_per_week: profile.daysPerWeek,
+            session_minutes: profile.sessionMinutes,
+            equipment: profile.equipment,
+            limitations: profile.limitations,
+            notes: profile.notes?.trim() || null,
+          });
+          if (error) {
+            toast.error('Could not save training profile.');
+            void loadAll();
+          } else {
+            toast.success('Training profile saved');
+          }
+        })();
+      },
       weighIns,
       logWeight: (kg) => {
-        const today = getTodayKey();
         setWeighIns((current) => [...current.filter((item) => item.date !== today), { date: today, kg }]);
+        void (async () => {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return;
+          const { error } = await supabase.from('body_measurements').insert({
+            user_id: user.id,
+            weight_kg: kg,
+            source: 'log',
+          } as any);
+          if (error) {
+            toast.error('Could not log weight.');
+            void loadAll();
+          } else {
+            toast.success('Weight logged');
+          }
+        })();
       },
       measurements,
       saveMeasurement: (measurement) => {
-        const today = getTodayKey();
-        setMeasurements((current) => [...current.filter((item) => item.date !== today), { ...measurement, id: createId('measure'), date: today }]);
+        const id = createUuid();
+        setMeasurements((current) => [...current.filter((item) => item.date !== today), { ...measurement, id, date: today }]);
+        void (async () => {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return;
+          const { error } = await supabase.from('body_measurements').insert({
+            id,
+            user_id: user.id,
+            waist_cm: measurement.waistCm,
+            hips_cm: measurement.hipsCm,
+            arm_cm: measurement.armCm,
+            source: 'log',
+          } as any);
+          if (error) {
+            toast.error('Could not save measurements.');
+            void loadAll();
+          } else {
+            toast.success('Measurements saved');
+          }
+        })();
       },
-      suggestion,
-      setSuggestion,
       recordWorkout: (planName, minutes, date) => {
+        const sessionId = createUuid();
         const session: SessionRecord = {
-          id: createId('session'),
+          id: sessionId,
           planName,
           date,
           durationSeconds: minutes * 60,
@@ -202,13 +658,34 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           records: [],
         };
         setSessions((current) => [session, ...current].sort((first, second) => second.date.localeCompare(first.date)));
-        setSessionsDone((count) => count + 1);
+        void (async () => {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return;
+          const { error } = await db.from('fit_sessions').insert({
+            id: sessionId,
+            user_id: user.id,
+            plan_name: planName.slice(0, 60),
+            session_date: date,
+            started_at: new Date().toISOString(),
+            duration_seconds: minutes * 60,
+            calories: session.calories,
+            status: 'completed',
+          });
+          if (error) {
+            toast.error('Could not log workout.');
+            void loadAll();
+          } else {
+            toast.success('Workout logged');
+          }
+        })();
       },
       getBurnedCalories: (date) =>
         activities.filter((activity) => activity.date === date).reduce((sum, activity) => sum + activity.calories, 0) +
         sessions.filter((session) => session.date === date).reduce((sum, session) => sum + session.calories, 0),
     };
-  }, [plans, isTodayDone, sessionsDone, sessions, schedule, activities, goals, activeWorkout, doneSets, isWorkoutOpen, lastSession, fitnessProfile, weighIns, measurements, suggestion]);
+  }, [plans, sessions, schedule, activities, goals, activeWorkout, doneSets, isWorkoutOpen, lastSession, fitnessProfile, weighIns, measurements, loadAll, toast]);
 
   return <FitnessPrototypeContext value={value}>{children}</FitnessPrototypeContext>;
 }

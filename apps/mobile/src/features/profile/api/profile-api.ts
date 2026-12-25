@@ -7,7 +7,8 @@ import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
 import { clearOutbox, hasPending, type MergeRule } from '@/lib/offline/outbox';
 import { commitChange, registerOutboxHandler, type CommitResult } from '@/lib/offline/sync-engine';
 import { supabase } from '@/lib/supabase/client';
-import { RemoteError, toRemoteError } from '@/lib/supabase/remote-error';
+import type { Json } from '@/lib/supabase/database.types';
+import { toRemoteError } from '@/lib/supabase/remote-error';
 import { createUuid } from '@/lib/uuid';
 
 import {
@@ -16,6 +17,7 @@ import {
   toAccount,
   toProfileColumns,
   toTargetsColumns,
+  PROFILE_SELECT_COLUMNS,
   type AccountChanges,
 } from '../lib/profile-mapper';
 import type { UserProfile } from '../profile-types';
@@ -41,7 +43,11 @@ export async function loadAccount(user: User): Promise<Account> {
   // Unsynced edits on this phone are newer than the server copy; keep them until they sync.
   if (cached && (await hasPending(user.id, PROFILE_KINDS))) return cached;
 
-  const { data, error, status } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+  const { data, error, status } = await supabase
+  .from('profiles')
+  .select(PROFILE_SELECT_COLUMNS)
+  .eq('id', user.id)
+  .maybeSingle();
   if (error) {
     if (cached) return cached;
     throw toRemoteError(error, status);
@@ -182,8 +188,8 @@ registerOutboxHandler('profile.setup', async (raw) => {
 registerOutboxHandler('profile.update', async (raw) => {
   const payload = raw as UpdatePayload;
   const { error, status } = await supabase.rpc('update_my_profile', {
-    p_changes: payload.columns,
-    p_measurement_id: payload.measurementId,
+    p_changes: payload.columns as Json,
+    p_measurement_id: payload.measurementId ?? undefined,
   });
   if (error) throw toRemoteError(error, status);
 });
@@ -191,41 +197,51 @@ registerOutboxHandler('profile.update', async (raw) => {
 registerOutboxHandler('profile.avatar', async (raw) => {
   const payload = raw as AvatarPayload;
   const folder = payload.userId;
-  const existing = await listAvatarFiles(folder);
+  const existing = await listAvatarFiles(folder).catch(() => [] as string[]);
 
   let publicUrl = '';
   if (payload.localUri) {
-    const extension = payload.mimeType === 'image/png' ? 'png' : 'jpg';
-    const path = `${folder}/avatar-${Date.now()}.${extension}`;
-    const body = await readFileBytes(payload.localUri);
-    const { error } = await supabase.storage.from(AVATAR_BUCKET).upload(path, body, {
-      contentType: payload.mimeType,
+    const safeMime = payload.mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
+    const extension = safeMime === 'image/png' ? 'png' : 'jpg';
+    const fileName = `avatar-${Date.now()}.${extension}`;
+    const path = `${folder}/${fileName}`;
+
+    const formData = new FormData();
+    formData.append('file', {
+      uri: payload.localUri,
+      name: fileName,
+      type: safeMime,
+    } as unknown as Blob);
+
+    const { error } = await supabase.storage.from(AVATAR_BUCKET).upload(path, formData, {
       upsert: true,
     });
-    if (error) throw toRemoteError(error, statusOf(error));
+    if (error) {
+      console.warn('CalNet avatar upload error:', error);
+      throw toRemoteError(error, statusOf(error));
+    }
     publicUrl = supabase.storage.from(AVATAR_BUCKET).getPublicUrl(path).data.publicUrl;
   }
 
   const { error, status } = await supabase.rpc('update_my_profile', { p_changes: { avatar_url: publicUrl } });
-  if (error) throw toRemoteError(error, status);
+  if (error) {
+    console.warn('CalNet avatar profile save error:', error);
+    throw toRemoteError(error, status);
+  }
 
   // Old photos are removed only after the new one is live.
-  if (existing.length > 0) await supabase.storage.from(AVATAR_BUCKET).remove(existing.map((name) => `${folder}/${name}`));
+  if (existing.length > 0) {
+    await supabase.storage
+      .from(AVATAR_BUCKET)
+      .remove(existing.map((name) => `${folder}/${name}`))
+      .catch(() => {});
+  }
 });
 
 async function listAvatarFiles(folder: string): Promise<string[]> {
   const { data, error } = await supabase.storage.from(AVATAR_BUCKET).list(folder);
   if (error) throw toRemoteError(error, statusOf(error));
   return (data ?? []).map((file) => file.name);
-}
-
-async function readFileBytes(uri: string): Promise<ArrayBuffer> {
-  try {
-    const response = await fetch(uri);
-    return await response.arrayBuffer();
-  } catch {
-    throw new RemoteError('That photo is no longer on this phone. Please choose it again.', false);
-  }
 }
 
 function statusOf(error: unknown): number | undefined {

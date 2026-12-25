@@ -22,11 +22,16 @@ type ExerciseRow = {
   level: Exercise["level"]
   met_value: number | string
   instructions: string[] | null
+  demo_video_url: string | null
+  demo_thumb_url: string | null
   is_published: boolean
   updated_at: string
 }
 
-const EXERCISE_COLUMNS = "id, slug, name, muscle_group, equipment, measure, level, met_value, instructions, is_published, updated_at"
+const EXERCISE_COLUMNS =
+  "id, slug, name, muscle_group, equipment, measure, level, met_value, instructions, demo_video_url, demo_thumb_url, is_published, updated_at"
+const EXERCISE_MEDIA_BUCKET = "exercise-media"
+const MAX_MEDIA_BYTES = 5 * 1024 * 1024
 
 function toExercise(row: ExerciseRow): Exercise {
   return {
@@ -39,6 +44,8 @@ function toExercise(row: ExerciseRow): Exercise {
     level: row.level,
     metValue: Number(row.met_value),
     instructions: row.instructions ?? [],
+    demoVideoUrl: row.demo_video_url,
+    demoThumbUrl: row.demo_thumb_url,
     isPublished: row.is_published,
     updatedAt: row.updated_at,
   }
@@ -73,8 +80,33 @@ function toRow(values: ExerciseFormValues) {
     level: values.level,
     met_value: values.metValue,
     instructions: splitLines(values.instructions),
+    demo_video_url: values.demoVideoUrl.trim() || null,
+    demo_thumb_url: values.demoThumbUrl.trim() || null,
     is_published: values.isPublished,
   }
+}
+
+export async function uploadExerciseMedia(file: File, kind: "video" | "thumb", exerciseName: string): Promise<string> {
+  if (file.size > MAX_MEDIA_BYTES) {
+    throw new Error("Keep media files under 5 MB.")
+  }
+  const allowed =
+    kind === "video" ? ["video/mp4"] : ["image/jpeg", "image/png", "image/webp"]
+  if (!allowed.includes(file.type)) {
+    throw new Error(kind === "video" ? "Upload an MP4 video file." : "Upload a JPG, PNG, or WebP image.")
+  }
+  const ext = file.type === "video/mp4" ? "mp4" : file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg"
+  const base = slugify(exerciseName || "exercise") || "exercise"
+  const path = `${kind}s/${base}-${Date.now()}.${ext}`
+
+  const { error } = await supabase.storage.from(EXERCISE_MEDIA_BUCKET).upload(path, file, {
+    contentType: file.type,
+    upsert: true,
+  })
+  if (error) throw new Error(error.message)
+
+  const { data } = supabase.storage.from(EXERCISE_MEDIA_BUCKET).getPublicUrl(path)
+  return data.publicUrl
 }
 
 export async function createExercise(values: ExerciseFormValues): Promise<Exercise> {

@@ -28,7 +28,6 @@ type ScreenProps = {
   contentStyle?: StyleProp<ViewStyle>;
 };
 
-
 export function Screen({
   children,
   footer,
@@ -73,6 +72,15 @@ export function Screen({
       style={[styles.fill, { backgroundColor: colors.background }]}
     >
       {content}
+      {!hasNativeHeader && insets.top > 0 ? (
+        <View
+          pointerEvents="none"
+          style={[
+            styles.statusBarScrim,
+            { height: insets.top, backgroundColor: colors.background },
+          ]}
+        />
+      ) : null}
       {footer ? (
         <View
           style={[
@@ -94,6 +102,12 @@ export function Screen({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   content: { paddingHorizontal: SCREEN_GUTTER, gap: SPACING.xl, flexGrow: 1 },
+  statusBarScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
   footer: {
     paddingHorizontal: SCREEN_GUTTER,
     paddingTop: SPACING.md,

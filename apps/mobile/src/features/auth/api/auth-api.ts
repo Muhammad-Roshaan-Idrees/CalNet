@@ -1,10 +1,42 @@
 import type { Session } from '@supabase/supabase-js';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 
 import { isSupabaseConfigured, supabase } from '@/lib/supabase/client';
 
 import { normalizeEmail, type SignInValues, type SignUpValues } from '../auth-schema';
 import { AuthError } from '../auth-types';
 import { AUTH_MESSAGES, formatLockMessage, toAuthError } from '../lib/auth-errors';
+
+type GoogleSignInModule = typeof import('@react-native-google-signin/google-signin');
+
+const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+let isGoogleConfigured = false;
+
+function getGoogleSignIn(): GoogleSignInModule {
+  if (isExpoGo) {
+    throw new AuthError(
+      'Google Sign-In is not available in Expo Go. Use email/password or a development build.',
+      'unknown',
+    );
+  }
+  try {
+    // Lazy-loaded so Expo Go never evaluates the native RNGoogleSignin module at startup.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const mod = require('@react-native-google-signin/google-signin') as GoogleSignInModule;
+    if (!isGoogleConfigured) {
+      mod.GoogleSignin.configure({
+        webClientId: process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+      });
+      isGoogleConfigured = true;
+    }
+    return mod;
+  } catch {
+    throw new AuthError(
+      'Google Sign-In native module is not available in this build.',
+      'unknown',
+    );
+  }
+}
 
 /**
  * Every call to Supabase Auth goes through here, and every failure leaves as an
@@ -35,8 +67,6 @@ export async function signUp({ fullName, email, password }: SignUpValues): Promi
   });
   if (error) throw toAuthError(error);
 
-  // With email confirmation on, Supabase hides whether an address exists; a confirmed
-  // account comes back with no identities.
   if (data.user && data.user.identities?.length === 0) {
     throw new AuthError(AUTH_MESSAGES['email-in-use'], 'email-in-use');
   }
@@ -83,10 +113,6 @@ export async function signIn({ email, password }: SignInValues): Promise<Session
   return data.session;
 }
 
-/**
- * The lockout functions come from `supabase/migrations/0001`. If that SQL has not been run
- * yet, sign-in still works; only the lockout is skipped (and logged in development).
- */
 async function getLockedUntil(email: string): Promise<number | null> {
   const { data, error } = await supabase.rpc('login_lock_status', { p_email: email });
   if (error) {
@@ -118,14 +144,12 @@ function warnLockoutUnavailable(reason: string): void {
 // Forgotten password (6-digit code, then a new password)
 // ---------------------------------------------------------------------------------------
 
-/** Always looks successful for unknown emails, so the screen never reveals who has an account. */
 export async function requestPasswordReset(email: string): Promise<void> {
   assertConfigured();
   const { error } = await supabase.auth.resetPasswordForEmail(normalizeEmail(email));
   if (error) throw toAuthError(error);
 }
 
-/** A correct code signs the user in with a recovery session, used only to set a new password. */
 export async function verifyResetCode(email: string, code: string): Promise<Session> {
   assertConfigured();
   const { data, error } = await supabase.auth.verifyOtp({ email: normalizeEmail(email), token: code, type: 'recovery' });
@@ -137,7 +161,6 @@ export async function verifyResetCode(email: string, code: string): Promise<Sess
 export async function setNewPassword(password: string): Promise<void> {
   const { error } = await supabase.auth.updateUser({ password });
   if (error) throw toAuthError(error);
-  // A reset means the old password may be known to someone else: end every other session.
   await supabase.auth.signOut({ scope: 'others' });
 }
 
@@ -145,7 +168,6 @@ export async function setNewPassword(password: string): Promise<void> {
 // Signed-in account security (FR-09, FR-10, FR-11)
 // ---------------------------------------------------------------------------------------
 
-/** Re-checks the signed-in user's password before a sensitive action. */
 export async function confirmPassword(email: string, password: string): Promise<void> {
   assertConfigured();
   const { error } = await supabase.auth.signInWithPassword({ email: normalizeEmail(email), password });
@@ -159,16 +181,60 @@ export async function confirmPassword(email: string, password: string): Promise<
 }
 
 export async function changePassword(email: string, currentPassword: string, newPassword: string): Promise<void> {
-  // Confirm the current password first; Supabase would otherwise accept any signed-in change.
   await confirmPassword(email, currentPassword);
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   if (error) throw toAuthError(error);
   await supabase.auth.signOut({ scope: 'others' });
 }
 
-/** `local` ends this device only; `global` ends every device signed in to this account. */
+/**
+ * Clears Google's cached account so the system account picker appears next time.
+ * Pass `revoke: true` on account deletion to disconnect CalNet from the Google account.
+ */
+export async function clearGoogleSession(revoke = false): Promise<void> {
+  if (isExpoGo) return;
+  try {
+    const { GoogleSignin } = getGoogleSignIn();
+    if (!GoogleSignin.hasPreviousSignIn()) return;
+    if (revoke) await GoogleSignin.revokeAccess();
+    await GoogleSignin.signOut();
+  } catch {
+    // Non-blocking: user may have signed in with email/password or be offline.
+  }
+}
+
 export async function signOut(scope: 'local' | 'global' = 'local'): Promise<void> {
+  await clearGoogleSession(false);
   const { error } = await supabase.auth.signOut({ scope });
-  // Signing out locally must always work, even offline: the session is removed from the device.
   if (error && scope === 'global') throw toAuthError(error);
+}
+
+// ---------------------------------------------------------------------------------------
+// Native Google Sign-In (Android system account picker via SHA-1)
+// ---------------------------------------------------------------------------------------
+
+export async function signInWithGoogle(): Promise<Session> {
+  assertConfigured();
+  const { GoogleSignin, isErrorWithCode, statusCodes } = getGoogleSignIn();
+  try {
+    await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+    const response = await GoogleSignin.signIn();
+    const idToken = response.data?.idToken;
+    if (!idToken) {
+      throw new AuthError('Google sign-in did not return an ID token.', 'unknown');
+    }
+
+    const { data, error } = await supabase.auth.signInWithIdToken({
+      provider: 'google',
+      token: idToken,
+    });
+    if (error) throw toAuthError(error);
+    if (!data.session) throw new AuthError('Could not complete Google sign-in.', 'unknown');
+    return data.session;
+  } catch (error) {
+    if (isErrorWithCode(error) && error.code === statusCodes.SIGN_IN_CANCELLED) {
+      throw new AuthError('Google sign-in was cancelled.', 'unknown');
+    }
+    throw toAuthError(error);
+  }
 }

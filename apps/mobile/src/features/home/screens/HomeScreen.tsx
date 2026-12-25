@@ -1,30 +1,29 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { AppIcon, AppText, HeroScreen, ProgressBar, Reveal, SectionHeader, TrendChart, type IconName } from '@/components/ui';
-import { SHOW_PROTOTYPE_DATA } from '@/config/dev-flags';
+import { AppIcon, AppText, HeroScreen, ProgressBar, Reveal, SectionHeader, type IconName } from '@/components/ui';
 import { useSession } from '@/features/auth/providers/session-provider';
 import { ActivitySheet } from '@/features/fitness/components/ActivitySheet';
 import { TodayWorkoutCard } from '@/features/fitness/components/TodayWorkoutCard';
 import { useFitnessPrototype } from '@/features/fitness/providers/fitness-prototype-provider';
+import { clampWaterGlasses, loadWaterGlasses, saveWaterGlasses, WATER_GOAL } from '@/features/nutrition/api/water-api';
 import { FoodSheet } from '@/features/nutrition/components/FoodSheet';
 import { getRemainingCalories, MACROS } from '@/features/nutrition/lib/nutrient-math';
 import { DEFAULT_TARGETS } from '@/features/nutrition/lib/nutrition-targets';
 import type { MealType } from '@/features/nutrition/nutrition-types';
 import { useNutritionStore } from '@/features/nutrition/providers/nutrition-provider';
 import { useNotifications } from '@/features/notifications/providers/notifications-provider';
-import { usePreferences } from '@/features/preferences/providers/preferences-provider';
 import { Avatar } from '@/features/profile/components/Avatar';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { addDaysToKey, formatShortWeekday, getTodayKey } from '@/lib/dates';
-import { formatWeight } from '@/lib/units';
 import { RADIUS, SCREEN_GUTTER, SPACING, TOUCH_TARGET } from '@/theme';
 
 import { DayArc } from '../components/DayArc';
 
 const MAX_ARC_WIDTH = 330;
 const DEFAULT_WEIGHT_KG = 70;
+
 /** Share of the daily target each stretch of the arc stands for, in the order the day runs. */
 const MEAL_SHARES: readonly { meal: MealType; label: string; share: number }[] = [
   { meal: 'breakfast', label: 'Breakfast', share: 0.27 },
@@ -32,13 +31,15 @@ const MEAL_SHARES: readonly { meal: MealType; label: string; share: number }[] =
   { meal: 'snacks', label: 'Snacks', share: 0.1 },
   { meal: 'dinner', label: 'Dinner', share: 0.28 },
 ];
-/** Sample weigh-ins relative to the current weight, oldest first. */
-const PROTOTYPE_WEIGHT_OFFSETS = [2.4, 2.1, 2.2, 1.6, 1.2, 1.3, 0.7, 0.4, 0] as const;
 
 type OpenSheet = 'food' | 'activity';
 
-const WATER_GOAL = 8;
-const MEAL_LABELS: Record<MealType, string> = { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snacks: 'Snack' };
+const MEAL_LABELS: Record<MealType, string> = {
+  breakfast: 'Breakfast',
+  lunch: 'Lunch',
+  dinner: 'Dinner',
+  snacks: 'Snack',
+};
 
 /** The day at a glance, with everything worth logging one tap away. */
 export function HomeScreen() {
@@ -46,7 +47,6 @@ export function HomeScreen() {
   const { width } = useWindowDimensions();
   const router = useRouter();
   const { account } = useSession();
-  const { preferences } = usePreferences();
   const store = useNutritionStore();
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   const { unreadCount } = useNotifications();
@@ -56,6 +56,8 @@ export function HomeScreen() {
   const totals = store.getTotalsForDate(today);
   const entries = store.getEntriesForDate(today);
   const weightKg = account?.profile?.weightKg ?? DEFAULT_WEIGHT_KG;
+  const caloriesLeft = Math.round(getRemainingCalories(totals, targets));
+
   const segments = MEAL_SHARES.map(({ meal, label, share }) => ({
     key: meal,
     label,
@@ -98,7 +100,7 @@ export function HomeScreen() {
             <DayArc
               width={Math.min(width - SCREEN_GUTTER * 2 - SPACING.lg, MAX_ARC_WIDTH)}
               segments={segments}
-              caloriesLeft={getRemainingCalories(totals, targets)}
+              caloriesLeft={caloriesLeft}
             />
 
             <View style={styles.legend}>
@@ -122,79 +124,60 @@ export function HomeScreen() {
         }
       >
         <Reveal order={0} style={styles.macros}>
-          {MACROS.map((macro) => (
-            <View key={macro.key} style={styles.macro}>
-              <View style={styles.macroText}>
-                <AppText variant="footnote" tone="secondary">
-                  {macro.label}
-                </AppText>
-                <AppText variant="footnoteStrong" isNumeric>
-                  {Math.round(totals[macro.key])}/{targets[macro.key]} g
-                </AppText>
-              </View>
-              <ProgressBar
-                progress={targets[macro.key] > 0 ? totals[macro.key] / targets[macro.key] : 0}
-                color={colors[macro.colorKey]}
-                height={8}
-                accessibilityLabel={`${macro.label} today`}
-              />
-            </View>
-          ))}
-        </Reveal>
+          {MACROS.map((macro) => {
+            const consumed = Math.round(totals[macro.key]);
+            const target = targets[macro.key];
+            const over = consumed - target;
+            const isOver = target > 0 && over > 0;
+            const barColor = isOver ? colors.danger : colors[macro.colorKey];
 
-        <Reveal order={1} style={styles.section}>
-          <SectionHeader title="Quick actions" />
-          <QuickActions />
+            return (
+              <View key={macro.key} style={styles.macro}>
+                <View style={styles.macroText}>
+                  <AppText variant="footnote" tone="secondary">
+                    {macro.label}
+                  </AppText>
+                  <AppText variant="footnoteStrong" isNumeric style={isOver ? { color: colors.danger } : undefined}>
+                    {consumed}/{target} g
+                  </AppText>
+                </View>
+                <ProgressBar
+                  progress={target > 0 ? totals[macro.key] / target : 0}
+                  color={barColor}
+                  height={8}
+                  accessibilityLabel={isOver ? `${macro.label} ${over} grams over limit` : `${macro.label} today`}
+                />
+                {isOver ? (
+                  <AppText variant="caption" isNumeric style={{ color: colors.danger }}>
+                    {over} g over limit
+                  </AppText>
+                ) : null}
+              </View>
+            );
+          })}
         </Reveal>
 
         <Reveal order={1} style={styles.duo}>
-          <NextMealCard
-            meal={nextMeal}
-            caloriesLeft={Math.round(getRemainingCalories(totals, targets))}
-            onAdd={() => setSheet('food')}
-          />
-          <WaterCard />
+          <NextMealCard meal={nextMeal} caloriesLeft={caloriesLeft} onAdd={() => setSheet('food')} />
+          <WaterCard date={today} />
         </Reveal>
 
-        <Reveal order={1} style={styles.section}>
+        <Reveal order={2} style={styles.section}>
           <SectionHeader title="Today’s workout" />
           <TodayWorkoutCard />
         </Reveal>
 
-        <Reveal order={2} style={styles.section}>
+        <Reveal order={3} style={styles.section}>
+          <SectionHeader title="Quick actions" />
+          <QuickActions />
+        </Reveal>
+
+        <Reveal order={4} style={styles.section}>
           <SectionHeader title="This week" actionLabel="Diary" onActionPress={() => router.navigate('/nutrition')} />
           <WeekColumns target={targets.calories} />
         </Reveal>
-
-        {SHOW_PROTOTYPE_DATA ? (
-          <Reveal order={3} style={styles.section}>
-            <View style={[styles.weight, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-              <View style={styles.weightHeader}>
-                <View style={styles.flex}>
-                  <AppText variant="footnote" tone="secondary">
-                    Weight
-                  </AppText>
-                  <AppText variant="title" isNumeric>
-                    {formatWeight(weightKg, preferences.units)}
-                  </AppText>
-                </View>
-                <AppText variant="footnote" tone="secondary">
-                  Last 2 months
-                </AppText>
-              </View>
-              <TrendChart
-                values={PROTOTYPE_WEIGHT_OFFSETS.map((offset) => weightKg + offset)}
-                height={92}
-                color={colors.protein}
-                accessibilityLabel="Weight going down slowly over two months"
-              />
-            </View>
-            <AppText variant="caption" tone="tertiary" align="center">
-              Preview with sample data. Nothing here is saved yet.
-            </AppText>
-          </Reveal>
-        ) : null}
       </HeroScreen>
+
       {sheet === 'food' ? <FoodSheet date={today} initialMeal={nextMeal} onClose={() => setSheet(null)} /> : null}
       {sheet === 'activity' ? <ActivitySheet weightKg={weightKg} onClose={() => setSheet(null)} /> : null}
     </>
@@ -207,7 +190,17 @@ function QuickActions() {
   const router = useRouter();
   const { todaysPlan, openWorkout } = useFitnessPrototype();
   const actions: { icon: IconName; label: string; onPress: () => void }[] = [
-    { icon: 'play', label: 'Start workout', onPress: () => openWorkout(todaysPlan) },
+    {
+      icon: 'play',
+      label: 'Start workout',
+      onPress: () => {
+        if (todaysPlan) {
+          openWorkout(todaysPlan);
+        } else {
+          router.navigate('/fitness');
+        }
+      },
+    },
     { icon: 'scale', label: 'Log weight', onPress: () => router.push('/fitness/progress') },
     { icon: 'calendar', label: 'Meal plan', onPress: () => router.push('/nutrition/meal-plan') },
     { icon: 'nutrition', label: 'My foods', onPress: () => router.push('/nutrition/my-foods') },
@@ -239,9 +232,17 @@ function QuickActions() {
   );
 }
 
-/** The next meal not logged yet, with what's left of today's calories. */
+/** The next meal not logged yet, with what's left (or over) of today's calories. */
 function NextMealCard({ meal, caloriesLeft, onAdd }: { meal: MealType; caloriesLeft: number; onAdd: () => void }) {
   const { colors } = useAppTheme();
+  const isOver = caloriesLeft < 0;
+  const statusText =
+    caloriesLeft > 0
+      ? `${caloriesLeft} kcal left today`
+      : isOver
+        ? `${Math.abs(caloriesLeft)} kcal over today`
+        : 'Daily target reached';
+
   return (
     <Pressable
       onPress={onAdd}
@@ -256,8 +257,8 @@ function NextMealCard({ meal, caloriesLeft, onAdd }: { meal: MealType; caloriesL
         </AppText>
       </View>
       <AppText variant="heading">{MEAL_LABELS[meal]}</AppText>
-      <AppText variant="footnote" tone="secondary" isNumeric>
-        {caloriesLeft > 0 ? `${caloriesLeft} kcal left today` : 'Daily target reached'}
+      <AppText variant="footnote" tone={isOver ? undefined : 'secondary'} isNumeric style={isOver ? { color: colors.danger } : undefined}>
+        {statusText}
       </AppText>
       <View style={[styles.smallAction, { backgroundColor: colors.accentSoft }]}>
         <AppIcon name="add" size={16} color={colors.accent} />
@@ -269,10 +270,37 @@ function NextMealCard({ meal, caloriesLeft, onAdd }: { meal: MealType; caloriesL
   );
 }
 
-/** Today's glasses with quick + and −. */
-function WaterCard() {
+/** Today's water glasses, local-first and synced with `public.water_logs`. */
+function WaterCard({ date }: { date: string }) {
   const { colors } = useAppTheme();
-  const [glasses, setGlasses] = useState(SHOW_PROTOTYPE_DATA ? 3 : 0);
+  const { account } = useSession();
+  const userId = account?.id;
+  const [glasses, setGlasses] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return undefined;
+      let active = true;
+
+      void (async () => {
+        const next = await loadWaterGlasses(userId, date);
+        if (!active || next === null) return;
+        setGlasses(next);
+      })();
+
+      return () => {
+        active = false;
+      };
+    }, [date, userId]),
+  );
+
+  const updateGlasses = (next: number) => {
+    const clamped = clampWaterGlasses(next);
+    if (!userId || clamped === glasses) return;
+    setGlasses(clamped);
+    void saveWaterGlasses(userId, date, clamped);
+  };
+
   return (
     <View style={[styles.small, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={styles.smallTop}>
@@ -288,10 +316,15 @@ function WaterCard() {
           / {WATER_GOAL} glasses
         </AppText>
       </AppText>
-      <ProgressBar progress={glasses / WATER_GOAL} color={colors.protein} height={6} accessibilityLabel={`${glasses} of ${WATER_GOAL} glasses`} />
+      <ProgressBar
+        progress={glasses / WATER_GOAL}
+        color={colors.protein}
+        height={6}
+        accessibilityLabel={`${glasses} of ${WATER_GOAL} glasses`}
+      />
       <View style={styles.waterButtons}>
         <Pressable
-          onPress={() => setGlasses(Math.max(0, glasses - 1))}
+          onPress={() => updateGlasses(glasses - 1)}
           accessibilityRole="button"
           accessibilityLabel="Remove a glass"
           style={[styles.waterButton, { backgroundColor: colors.surfaceMuted }]}
@@ -299,7 +332,7 @@ function WaterCard() {
           <AppIcon name="minus" size={18} color={colors.textSecondary} />
         </Pressable>
         <Pressable
-          onPress={() => setGlasses(Math.min(20, glasses + 1))}
+          onPress={() => updateGlasses(glasses + 1)}
           accessibilityRole="button"
           accessibilityLabel="Add a glass"
           style={[styles.waterButton, styles.flex, { backgroundColor: colors.protein }]}
@@ -360,7 +393,7 @@ function WeekColumns({ target }: { target: number }) {
                   styles.columnFill,
                   {
                     height: Math.max((day.calories / scale) * COLUMN_HEIGHT, 6),
-                    backgroundColor: day.calories > target ? colors.warning : isToday ? colors.accent : colors.primarySoft,
+                    backgroundColor: day.calories > target ? colors.danger : isToday ? colors.accent : colors.primarySoft,
                   },
                 ]}
               />
@@ -404,14 +437,12 @@ const styles = StyleSheet.create({
   duo: { flexDirection: 'row', gap: SPACING.sm },
   small: { flex: 1, gap: SPACING.xs, padding: SPACING.lg, borderRadius: RADIUS.xl, borderWidth: StyleSheet.hairlineWidth },
   smallTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  smallAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, height: 36, marginTop: 'auto', borderRadius: RADIUS.pill },
+  smallAction: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: TOUCH_TARGET.minimum, marginTop: 'auto', borderRadius: RADIUS.pill },
   waterButtons: { flexDirection: 'row', gap: SPACING.sm, marginTop: 'auto', paddingTop: SPACING.xs },
-  waterButton: { width: 44, height: 36, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  waterButton: { minWidth: TOUCH_TARGET.minimum, minHeight: TOUCH_TARGET.minimum, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   week: { flexDirection: 'row', gap: SPACING.sm },
   targetLine: { position: 'absolute', left: 0, right: 0, borderTopWidth: 1.5, borderStyle: 'dashed', zIndex: 1 },
   column: { flex: 1, alignItems: 'center', gap: SPACING.sm },
   columnTrack: { height: COLUMN_HEIGHT, alignSelf: 'stretch', justifyContent: 'flex-end' },
   columnFill: { borderRadius: RADIUS.md },
-  weight: { gap: SPACING.sm, padding: SPACING.lg, borderRadius: RADIUS.xl, borderWidth: StyleSheet.hairlineWidth },
-  weightHeader: { flexDirection: 'row', alignItems: 'flex-start' },
 });

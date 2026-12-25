@@ -117,6 +117,10 @@ export function NutritionGoalsScreen() {
           </AppText>
         ) : null}
       </Reveal>
+
+      <AppText variant="caption" tone="tertiary">
+        Daily targets are general estimates, not medical advice. Talk to a doctor or dietitian for medical nutrition needs.
+      </AppText>
     </Screen>
   );
 }
@@ -145,7 +149,7 @@ function TimelineItem({ date, calories, reason, isCurrent = false }: { date: str
 }
 
 const styles = StyleSheet.create({
-  current: { gap: SPACING.sm, padding: SPACING.xl, borderRadius: 28 },
+  current: { gap: SPACING.sm, padding: SPACING.xl, borderRadius: RADIUS.xl },
   calories: { fontFamily: FONT_FAMILY.displayExtraBold, fontSize: 48, lineHeight: 54, letterSpacing: -1.4 },
   macros: { flexDirection: 'row', gap: SPACING.sm, marginTop: SPACING.sm },
   macro: { flex: 1, padding: SPACING.md, borderRadius: RADIUS.lg },
@@ -157,7 +161,7 @@ const styles = StyleSheet.create({
   weekBar: { borderRadius: RADIUS.md },
   item: { flexDirection: 'row', gap: SPACING.md },
   rail: { alignItems: 'center', width: 14 },
-  node: { width: 12, height: 12, borderRadius: 6, marginTop: 4 },
+  node: { width: 12, height: 12, borderRadius: RADIUS.pill, marginTop: 4 },
   line: { flex: 1, width: 2, marginTop: SPACING.xs },
   itemText: { flex: 1, paddingBottom: SPACING.lg },
 });
