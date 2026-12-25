@@ -3,7 +3,10 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppButton, AppIcon, AppInput, AppText, AppTextButton, FormAlert, Reveal, Screen } from '@/components/ui';
+import { AuthError } from '@/features/auth/auth-types';
 import { OtpInput } from '@/features/auth/components/OtpInput';
+import { ResendCodeButton } from '@/features/auth/components/ResendCodeButton';
+import { toAuthError } from '@/features/auth/lib/auth-errors';
 import { useSession } from '@/features/auth/providers/session-provider';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { RADIUS, SPACING } from '@/theme';
@@ -14,30 +17,59 @@ const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CODE_LENGTH = 6;
 
 /**
- * Move the account to a new email after proving it's yours (FR-12). UI prototype: the code
- * step accepts any six digits until the backend sends real ones.
+ * Move the account to a new email after proving ownership with a 6-digit code (FR-02).
  */
 export function ChangeEmailScreen() {
   const { colors } = useAppTheme();
   const router = useRouter();
-  const { account } = useSession();
+  const { account, requestEmailChange, verifyEmailChange } = useSession();
   const [step, setStep] = useState<Step>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [isSubmitting, setSubmitting] = useState(false);
 
-  const sendCode = () => {
-    const next = email.trim().toLowerCase();
-    if (!EMAIL_PATTERN.test(next)) return setError('Enter a valid email address.');
-    if (next === account?.email) return setError('That’s already your email.');
+  const normalizedEmail = email.trim().toLowerCase();
+
+  const sendCode = async () => {
+    if (isSubmitting) return;
+    if (!EMAIL_PATTERN.test(normalizedEmail)) return setError('Enter a valid email address.');
+    if (normalizedEmail === account?.email?.toLowerCase()) return setError('That’s already your email.');
+
     setError(null);
-    setStep('code');
+    setNotice(null);
+    setSubmitting(true);
+    try {
+      await requestEmailChange(normalizedEmail);
+      setCode('');
+      setSentAt(Date.now());
+      setStep('code');
+    } catch (err) {
+      const authError = err instanceof AuthError ? err : toAuthError(err);
+      setError(authError.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const confirm = (value: string) => {
+  const confirm = async (value: string) => {
+    if (isSubmitting) return;
     if (value.length !== CODE_LENGTH) return setError('Enter the 6-digit code.');
+
     setError(null);
-    setStep('done');
+    setNotice(null);
+    setSubmitting(true);
+    try {
+      await verifyEmailChange(normalizedEmail, value);
+      setStep('done');
+    } catch (err) {
+      const authError = err instanceof AuthError ? err : toAuthError(err);
+      setError(authError.message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (step === 'done') {
@@ -51,7 +83,7 @@ export function ChangeEmailScreen() {
             Email changed
           </AppText>
           <AppText variant="body" tone="secondary" align="center">
-            Sign in with {email.trim().toLowerCase()} from now on. We’ve let your old address know, in case this wasn’t you.
+            Sign in with {normalizedEmail} from now on.
           </AppText>
         </Reveal>
       </Screen>
@@ -61,7 +93,18 @@ export function ChangeEmailScreen() {
   return (
     <Screen
       hasNativeHeader
-      footer={step === 'email' ? <AppButton label="Send code" onPress={sendCode} /> : <AppButton label="Confirm" onPress={() => confirm(code)} />}
+      footer={
+        step === 'email' ? (
+          <AppButton label="Send code" onPress={() => void sendCode()} isLoading={isSubmitting} isDisabled={isSubmitting} />
+        ) : (
+          <AppButton
+            label="Confirm"
+            onPress={() => void confirm(code)}
+            isLoading={isSubmitting}
+            isDisabled={isSubmitting || code.length !== CODE_LENGTH}
+          />
+        )
+      }
     >
       {step === 'email' ? (
         <Reveal style={styles.group}>
@@ -90,18 +133,36 @@ export function ChangeEmailScreen() {
         <Reveal style={styles.group}>
           <AppText variant="title">Check your inbox</AppText>
           <AppText variant="body" tone="secondary">
-            Enter the code we sent to {email.trim().toLowerCase()}.
+            Enter the code we sent to {normalizedEmail}.
           </AppText>
+          {notice ? <FormAlert tone="info" message={notice} /> : null}
           <OtpInput
             value={code}
             onChange={(value) => {
               setCode(value);
               setError(null);
             }}
-            onComplete={confirm}
+            onComplete={(value) => void confirm(value)}
             errorMessage={error}
           />
-          <AppTextButton label="Use a different email" tone="secondary" onPress={() => setStep('email')} />
+          <ResendCodeButton
+            sentAt={sentAt}
+            onResend={() => requestEmailChange(normalizedEmail)}
+            onResult={({ error: resendError, sent }) => {
+              setError(resendError);
+              setNotice(sent ? 'We sent a fresh code to your new email.' : null);
+            }}
+          />
+          <AppTextButton
+            label="Use a different email"
+            tone="secondary"
+            isDisabled={isSubmitting}
+            onPress={() => {
+              setError(null);
+              setNotice(null);
+              setStep('email');
+            }}
+          />
         </Reveal>
       )}
     </Screen>
