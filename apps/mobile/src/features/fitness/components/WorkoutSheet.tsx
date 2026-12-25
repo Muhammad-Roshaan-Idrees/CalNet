@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   time: { fontFamily: FONT_FAMILY.displayExtraBold, fontSize: 52, lineHeight: 58, letterSpacing: -1.5 },
   rest: { flex: 1, gap: SPACING.sm },
   restActions: { flexDirection: 'row', gap: SPACING.sm },
-  restButton: { height: 36, paddingHorizontal: SPACING.md, borderRadius: RADIUS.pill, justifyContent: 'center' },
+  restButton: { minHeight: TOUCH_TARGET.minimum, minWidth: TOUCH_TARGET.minimum, paddingHorizontal: SPACING.md, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   exercise: { gap: SPACING.sm, paddingTop: SPACING.sm },
   exerciseHeader: { flexDirection: 'row', alignItems: 'baseline', gap: SPACING.sm },
   sets: { flexDirection: 'row', gap: SPACING.sm },

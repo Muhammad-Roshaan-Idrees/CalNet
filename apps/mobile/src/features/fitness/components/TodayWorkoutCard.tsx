@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppIcon, AppText, MonoLabel } from '@/components/ui';
@@ -12,7 +13,37 @@ import { useFitnessPrototype } from '../providers/fitness-prototype-provider';
 /** Today's session, one tap from starting. Shared by Home and Fitness. */
 export function TodayWorkoutCard() {
   const { colors } = useAppTheme();
+  const router = useRouter();
   const { todaysPlan, isTodayDone, activeWorkout, openWorkout } = useFitnessPrototype();
+
+  if (!todaysPlan) {
+    return (
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <MonoLabel>Today</MonoLabel>
+        <View>
+          <AppText variant="title">No workout scheduled</AppText>
+          <AppText variant="callout" tone="secondary">
+            Create a plan or schedule a workout to see it here.
+          </AppText>
+        </View>
+        <Pressable
+        onPress={() => router.push('/fitness/plan')}
+        accessibilityRole="button"
+        accessibilityLabel="Create a plan"
+        style={({ pressed }) => [
+          styles.action,
+          { backgroundColor: colors.primarySoft, opacity: pressed ? 0.85 : 1 },
+        ]}
+      >
+        <AppIcon name="add" size={18} color={colors.onPrimarySoft} />
+        <AppText variant="bodyStrong" style={{ color: colors.onPrimarySoft }}>
+          Create a plan
+        </AppText>
+      </Pressable>
+      </View>
+    );
+  }
+
   const isRunning = activeWorkout?.plan.id === todaysPlan.id;
   const action = isRunning ? 'Resume' : isTodayDone ? 'Do it again' : 'Start workout';
   const details = getPlanDetails(todaysPlan.id);

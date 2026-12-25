@@ -1,8 +1,13 @@
 import type { Href } from 'expo-router';
-import { createContext, use, useMemo, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
 
-import type { IconName } from '@/components/ui';
-import { SHOW_PROTOTYPE_DATA } from '@/config/dev-flags';
+import { useToast, type IconName } from '@/components/ui';
+import { supabase } from '@/lib/supabase/client';
+
+import { enablePushNotifications, isPushPermissionGranted } from '../lib/push-notifications';
+
+const db = supabase as any;
 
 export type NotificationKind = 'reminder' | 'achievement' | 'expert' | 'announcement' | 'security';
 
@@ -19,30 +24,30 @@ export type AppNotification = {
   kind: NotificationKind;
   title: string;
   body: string;
-  /** When it arrived, as an ISO time. */
   receivedAt: string;
   isRead: boolean;
   href?: Href;
 };
 
-const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600_000).toISOString();
-
-/** Sample inbox for the UI prototype (SHOW_PROTOTYPE_DATA). */
-const PROTOTYPE_NOTIFICATIONS: AppNotification[] = [
-  { id: 'n1', kind: 'reminder', title: 'Dinner isn’t logged yet', body: 'You have about 400 kcal left for today.', receivedAt: hoursAgo(1), isRead: false, href: '/nutrition' },
-  { id: 'n2', kind: 'achievement', title: 'New personal record', body: 'Dumbbell bench press: 22.5 kg for 8 reps.', receivedAt: hoursAgo(5), isRead: false, href: '/fitness' },
-  { id: 'n3', kind: 'reminder', title: 'Push day is on today', body: '5 exercises, about 25 minutes.', receivedAt: hoursAgo(9), isRead: true, href: '/fitness' },
-  { id: 'n4', kind: 'announcement', title: 'CalNet 1.1 is here', body: 'Plan your meals ahead and copy a day to the next.', receivedAt: hoursAgo(28), isRead: true, href: '/nutrition/meal-plan' },
-  { id: 'n5', kind: 'security', title: 'New sign-in', body: 'Your account was opened on a Samsung phone in Islamabad.', receivedAt: hoursAgo(50), isRead: true, href: '/security' },
-  { id: 'n6', kind: 'achievement', title: 'A full week', body: 'You logged food every day for 7 days.', receivedAt: hoursAgo(120), isRead: true },
-];
+type NotificationRow = {
+  id: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  link: string | null;
+  is_read: boolean;
+  created_at: string;
+};
 
 type NotificationsStore = {
   notifications: AppNotification[];
   unreadCount: number;
-  /** Whether this phone shows notifications outside the app (UI only for now). */
+  isLoading: boolean;
   isPushOn: boolean;
-  setPushOn: (isOn: boolean) => void;
+  isPushChecked: boolean;
+  isEnablingPush: boolean;
+  enablePush: () => Promise<void>;
+  refresh: () => Promise<void>;
   markRead: (id: string) => void;
   markAllRead: () => void;
   remove: (id: string) => void;
@@ -50,22 +55,185 @@ type NotificationsStore = {
 
 const NotificationsContext = createContext<NotificationsStore | null>(null);
 
-/** In-memory inbox for the UI prototype. The server sends real notifications later. */
+function toNotification(row: NotificationRow): AppNotification {
+  return {
+    id: row.id,
+    kind: row.kind,
+    title: row.title,
+    body: row.body ?? '',
+    receivedAt: row.created_at,
+    isRead: row.is_read,
+    href: row.link ? (row.link as Href) : undefined,
+  };
+}
+
 export function NotificationsProvider({ children }: { children: ReactNode }) {
-  const [notifications, setNotifications] = useState(SHOW_PROTOTYPE_DATA ? PROTOTYPE_NOTIFICATIONS : []);
+  const toast = useToast();
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [isLoading, setLoading] = useState(false);
   const [isPushOn, setPushOn] = useState(false);
+  const [isPushChecked, setPushChecked] = useState(false);
+  const [isEnablingPush, setEnablingPush] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+
+  const syncPushStatus = useCallback(async () => {
+    const granted = await isPushPermissionGranted();
+    setPushOn(granted);
+    setPushChecked(true);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setUserId(null);
+      setNotifications([]);
+      return;
+    }
+
+    setUserId(user.id);
+    setLoading(true);
+    const { data, error } = await db
+      .from('notifications')
+      .select('id, kind, title, body, link, is_read, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    setLoading(false);
+
+    if (!error && Array.isArray(data)) {
+      setNotifications((data as NotificationRow[]).map(toNotification));
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(async () => {
+      if (!active) return;
+      await syncPushStatus();
+      await refresh();
+    });
+
+    const appStateSub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') void syncPushStatus();
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        setUserId(session.user.id);
+        void refresh();
+      } else {
+        setUserId(null);
+        setNotifications([]);
+      }
+    });
+
+    return () => {
+      active = false;
+      appStateSub.remove();
+      subscription.unsubscribe();
+    };
+  }, [refresh, syncPushStatus]);
+
+  // Real-time in-app notifications whenever a new row is inserted for this user.
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel(`notifications:${userId}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` },
+        (payload) => {
+          const row = payload.new as NotificationRow;
+          const incoming = toNotification(row);
+          setNotifications((current) => (current.some((n) => n.id === incoming.id) ? current : [incoming, ...current]));
+          toast.info(incoming.title);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [userId, toast]);
+
+  const enablePush = useCallback(async () => {
+    if (isEnablingPush) return;
+    setEnablingPush(true);
+    try {
+      const result = await enablePushNotifications();
+      if (result.ok) {
+        setPushOn(true);
+        setPushChecked(true);
+        toast.success(result.message);
+      } else {
+        toast.error(result.message);
+      }
+    } finally {
+      setEnablingPush(false);
+    }
+  }, [isEnablingPush, toast]);
+
+  const markRead = useCallback(
+    (id: string) => {
+      setNotifications((current) => current.map((item) => (item.id === id ? { ...item, isRead: true } : item)));
+      void (async () => {
+        const { error } = await db.rpc('mark_notifications_read', { p_ids: [id] });
+        if (error) {
+          toast.error('Could not mark notification as read.');
+          void refresh();
+        }
+      })();
+    },
+    [refresh, toast],
+  );
+
+  const markAllRead = useCallback(() => {
+    setNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
+    void (async () => {
+      const { error } = await db.rpc('mark_notifications_read', { p_ids: null });
+      if (error) {
+        toast.error('Could not mark notifications as read.');
+        void refresh();
+      } else {
+        toast.success('All notifications marked read');
+      }
+    })();
+  }, [refresh, toast]);
+
+  const remove = useCallback(
+    (id: string) => {
+      setNotifications((current) => current.filter((item) => item.id !== id));
+      void (async () => {
+        const { error } = await db.from('notifications').delete().eq('id', id);
+        if (error) {
+          toast.error('Could not delete notification.');
+          void refresh();
+        } else {
+          toast.success('Notification removed');
+        }
+      })();
+    },
+    [refresh, toast],
+  );
 
   const value = useMemo<NotificationsStore>(
     () => ({
       notifications,
       unreadCount: notifications.filter((item) => !item.isRead).length,
+      isLoading,
       isPushOn,
-      setPushOn,
-      markRead: (id) => setNotifications((current) => current.map((item) => (item.id === id ? { ...item, isRead: true } : item))),
-      markAllRead: () => setNotifications((current) => current.map((item) => ({ ...item, isRead: true }))),
-      remove: (id) => setNotifications((current) => current.filter((item) => item.id !== id)),
+      isPushChecked,
+      isEnablingPush,
+      enablePush,
+      refresh,
+      markRead,
+      markAllRead,
+      remove,
     }),
-    [notifications, isPushOn],
+    [notifications, isLoading, isPushOn, isPushChecked, isEnablingPush, enablePush, refresh, markRead, markAllRead, remove],
   );
 
   return <NotificationsContext value={value}>{children}</NotificationsContext>;
