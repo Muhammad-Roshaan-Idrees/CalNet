@@ -21,6 +21,8 @@ type SessionContextValue = {
   account: Account | null;
   /** The address waiting for its sign-up code, when `status` is `unverified`. */
   pendingVerificationEmail: string | null;
+  /** False for Google-only accounts that have no password. */
+  hasPassword: boolean;
 
   signUp: (values: SignUpValues) => Promise<void>;
   verifyEmail: (code: string) => Promise<void>;
@@ -51,8 +53,8 @@ type SessionContextValue = {
   /** Re-reads the account from the server (after queued changes have synced). */
   refreshAccount: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
-  /** Confirms the password, then permanently deletes the account (online only). */
-  deleteAccount: (password: string) => Promise<void>;
+  /** Permanently deletes the account (confirms password when `hasPassword` is true). */
+  deleteAccount: (password?: string) => Promise<void>;
 
   signOut: () => Promise<void>;
   signOutEverywhere: () => Promise<void>;
@@ -157,6 +159,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return account;
     };
 
+    const providers = Array.isArray(user?.app_metadata?.providers)
+      ? (user.app_metadata.providers as string[])
+      : typeof user?.app_metadata?.provider === 'string'
+        ? [user.app_metadata.provider]
+        : [];
+    const hasPassword = providers.length === 0 || providers.includes('email');
+
     return {
       status: deriveSessionStatus({
         isRestored,
@@ -167,6 +176,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }),
       account,
       pendingVerificationEmail,
+      hasPassword,
 
       signUp: async (values) => {
         const result = await authApi.signUp(values);
@@ -262,8 +272,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       deleteAccount: async (password) => {
         const current = requireAccount();
-        await authApi.confirmPassword(current.email, password);
+        if (hasPassword) {
+          if (!password) throw new AuthError(AUTH_MESSAGES['wrong-current-password'], 'wrong-current-password');
+          await authApi.confirmPassword(current.email, password);
+        }
         await profileApi.deleteAccount(current);
+        await authApi.clearGoogleSession(true);
         await authApi.signOut('local').catch(() => undefined);
         await adoptUser(null);
       },
