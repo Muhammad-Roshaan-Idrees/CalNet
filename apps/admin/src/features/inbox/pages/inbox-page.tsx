@@ -89,27 +89,27 @@ function ExpertApplicationsTab() {
   const queryClient = useQueryClient()
   const [reasons, setReasons] = useState<Record<string, string>>({})
 
-  const { data: rows = [], isPending } = useQuery<ExpertApplicationRow[]>({
+  const { data: rows = [], isPending, isError, error } = useQuery<ExpertApplicationRow[]>({
     queryKey: ["admin", "expert_applications"],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error: queryError } = await supabase
         .from("expert_applications")
         .select("id, qualification, years_experience, specializations, profession, documents, status, submitted_at, rejection_reason")
         .order("submitted_at", { ascending: false })
         .limit(100)
-      if (error) throw error
+      if (queryError) throw queryError
       return (data ?? []) as ExpertApplicationRow[]
     },
   })
 
   const review = useMutation({
     mutationFn: async (vars: { id: string; approve: boolean; reason?: string }) => {
-      const { error } = await supabase.rpc("admin_review_expert_application", {
+      const { error: rpcError } = await supabase.rpc("admin_review_expert_application", {
         p_application_id: vars.id,
         p_approve: vars.approve,
         p_reason: vars.approve ? null : (vars.reason?.trim() || "Please re-submit with clearer documents."),
       })
-      if (error) throw error
+      if (rpcError) throw rpcError
     },
     onSuccess: (_d, vars) => {
       toast.success(vars.approve ? "Application approved & user notified." : "Application rejected & user notified.")
@@ -119,9 +119,9 @@ function ExpertApplicationsTab() {
   })
 
   const openDocument = async (path: string) => {
-    const { data, error } = await supabase.storage.from("expert-documents").createSignedUrl(path, 120)
-    if (error || !data?.signedUrl) {
-      toast.error(error?.message ?? "Could not open document.")
+    const { data, error: urlError } = await supabase.storage.from("expert-documents").createSignedUrl(path, 120)
+    if (urlError || !data?.signedUrl) {
+      toast.error(urlError?.message ?? "Could not open document.")
       return
     }
     window.open(data.signedUrl, "_blank", "noopener,noreferrer")
@@ -149,6 +149,12 @@ function ExpertApplicationsTab() {
             {isPending ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-muted-foreground">Loading…</TableCell>
+              </TableRow>
+            ) : isError ? (
+              <TableRow>
+                <TableCell colSpan={6} className="text-destructive">
+                  {getErrorMessage(error, "Could not load expert applications.")}
+                </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
@@ -221,15 +227,15 @@ function ExpertApplicationsTab() {
 }
 
 function FeedbackTab() {
-  const { data: rows = [], isPending } = useQuery<FeedbackRow[]>({
+  const { data: rows = [], isPending, isError, error } = useQuery<FeedbackRow[]>({
     queryKey: ["admin", "site_feedback"],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error: queryError } = await supabase
         .from("site_feedback")
         .select("id, source, category, message, email, created_at")
         .order("created_at", { ascending: false })
         .limit(100)
-      if (error) throw error
+      if (queryError) throw queryError
       return (data ?? []) as FeedbackRow[]
     },
   })
@@ -256,6 +262,12 @@ function FeedbackTab() {
               <TableRow>
                 <TableCell colSpan={5} className="text-muted-foreground">Loading…</TableCell>
               </TableRow>
+            ) : isError ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-destructive">
+                  {getErrorMessage(error, "Could not load feedback.")}
+                </TableCell>
+              </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="text-muted-foreground">No feedback yet.</TableCell>
@@ -281,15 +293,15 @@ function FeedbackTab() {
 }
 
 function WaitlistTab() {
-  const { data: rows = [], isPending } = useQuery<WaitlistRow[]>({
+  const { data: rows = [], isPending, isError, error } = useQuery<WaitlistRow[]>({
     queryKey: ["admin", "waitlist_signups"],
     queryFn: async () => {
-      const { data, error } = await supabase
+      const { data, error: queryError } = await supabase
         .from("waitlist_signups")
         .select("id, email, name, interests, wish, created_at")
         .order("created_at", { ascending: false })
         .limit(200)
-      if (error) throw error
+      if (queryError) throw queryError
       return (data ?? []) as WaitlistRow[]
     },
   })
@@ -315,6 +327,12 @@ function WaitlistTab() {
             {isPending ? (
               <TableRow>
                 <TableCell colSpan={5} className="text-muted-foreground">Loading…</TableCell>
+              </TableRow>
+            ) : isError ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-destructive">
+                  {getErrorMessage(error, "Could not load waitlist signups.")}
+                </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
@@ -346,12 +364,12 @@ function AnnouncementsTab() {
 
   const send = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.rpc("admin_send_announcement", {
+      const { data, error: rpcError } = await supabase.rpc("admin_send_announcement", {
         p_title: title.trim(),
         p_body: body.trim(),
         p_link: link.trim() || null,
       })
-      if (error) throw error
+      if (rpcError) throw rpcError
       return data as number
     },
     onSuccess: (count) => {
