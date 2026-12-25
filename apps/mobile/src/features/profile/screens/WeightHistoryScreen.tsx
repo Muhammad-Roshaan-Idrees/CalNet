@@ -1,50 +1,123 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppButton, AppIcon, AppStepper, AppText, BottomSheet, Reveal, Screen, TrendChart } from '@/components/ui';
-import { SHOW_PROTOTYPE_DATA } from '@/config/dev-flags';
+import { AppButton, AppIcon, AppStepper, AppText, BottomSheet, FormAlert, Reveal, Screen, TrendChart } from '@/components/ui';
 import { useSession } from '@/features/auth/providers/session-provider';
 import { usePreferences } from '@/features/preferences/providers/preferences-provider';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { addDaysToKey, formatDayLabel, getTodayKey } from '@/lib/dates';
-import { createId } from '@/lib/mock-network';
+import { formatDayLabel, getTodayKey } from '@/lib/dates';
+import { supabase } from '@/lib/supabase/client';
 import { formatWeight } from '@/lib/units';
+import { createUuid } from '@/lib/uuid';
 import { FONT_FAMILY, RADIUS, SPACING } from '@/theme';
 
 type WeighIn = { id: string; date: string; weightKg: number };
 
 const DEFAULT_WEIGHT_KG = 70;
-/** Sample weigh-ins for the UI prototype, relative to today's weight (days ago, kg above it). */
-const PROTOTYPE_OFFSETS: readonly [number, number][] = [[63, 2.4], [56, 2.1], [49, 2.2], [42, 1.6], [35, 1.2], [28, 1.3], [21, 0.7], [14, 0.4], [0, 0]];
+const MEASUREMENT_COLUMNS = 'id, weight_kg, recorded_at' as const;
 
-/** Every weight ever recorded, never overwritten (FR-UA-01.9). */
+function toDateKey(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+/** Every weight ever recorded, synced with `public.body_measurements` (FR-UA-01.9). */
 export function WeightHistoryScreen() {
   const { colors } = useAppTheme();
   const router = useRouter();
   const { account } = useSession();
   const { preferences } = usePreferences();
+  const userId = account?.id;
   const current = account?.profile?.weightKg ?? DEFAULT_WEIGHT_KG;
   const today = getTodayKey();
-  const [entries, setEntries] = useState<WeighIn[]>(() =>
-    (SHOW_PROTOTYPE_DATA ? PROTOTYPE_OFFSETS : [[0, 0] as [number, number]]).map(([daysAgo, above]) => ({
-      id: `w${daysAgo}`,
-      date: addDaysToKey(today, -daysAgo),
-      weightKg: Math.round((current + above) * 10) / 10,
-    })),
-  );
+
+  const [entries, setEntries] = useState<WeighIn[]>([{ id: 'initial', date: today, weightKg: current }]);
   const [isAdding, setAdding] = useState(false);
+  const [isSaving, setSaving] = useState(false);
   const [draft, setDraft] = useState(current);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return undefined;
+      let active = true;
+
+      void (async () => {
+        const { data, error } = await supabase
+          .from('body_measurements')
+          .select(MEASUREMENT_COLUMNS)
+          .eq('user_id', userId)
+          .not('weight_kg', 'is', null)
+          .order('recorded_at', { ascending: true })
+          .limit(200);
+
+        if (!active) return;
+        if (error) {
+          setErrorMessage('Could not load weight history. Showing your latest profile weight.');
+          return;
+        }
+
+        setErrorMessage(null);
+        const mapped: WeighIn[] = (data ?? [])
+          .filter((row) => row.weight_kg !== null)
+          .map((row) => ({
+            id: row.id,
+            date: toDateKey(row.recorded_at),
+            weightKg: Number(row.weight_kg),
+          }));
+
+        if (mapped.length > 0) {
+          setEntries(mapped);
+          setDraft(mapped[mapped.length - 1].weightKg);
+        } else {
+          setEntries([{ id: 'initial', date: today, weightKg: current }]);
+        }
+      })();
+
+      return () => {
+        active = false;
+      };
+    }, [userId, current, today]),
+  );
+
+  const saveWeighIn = async () => {
+    if (!userId || isSaving) return;
+    setSaving(true);
+    setErrorMessage(null);
+
+    const id = createUuid();
+    const recordedAt = new Date().toISOString();
+    const { error } = await supabase.from('body_measurements').insert({
+      id,
+      user_id: userId,
+      weight_kg: Math.round(draft * 10) / 10,
+      recorded_at: recordedAt,
+      source: 'profile',
+    });
+
+    setSaving(false);
+
+    if (error) {
+      setErrorMessage('Could not save your weigh-in. Please try again.');
+      return;
+    }
+
+    const saved: WeighIn = { id, date: toDateKey(recordedAt), weightKg: Math.round(draft * 10) / 10 };
+    setEntries((list) => [...list.filter((entry) => entry.id !== 'initial'), saved]);
+    setAdding(false);
+  };
 
   const newestFirst = [...entries].sort((first, second) => second.date.localeCompare(first.date));
+  const oldestFirst = [...entries].sort((first, second) => first.date.localeCompare(second.date));
   const latest = newestFirst[0].weightKg;
-  const change = Math.round((latest - entries[0].weightKg) * 10) / 10;
+  const change = Math.round((latest - oldestFirst[0].weightKg) * 10) / 10;
   const format = (kg: number) => formatWeight(kg, preferences.units);
   const goal = account?.profile?.goal;
 
   return (
     <>
       <Screen hasNativeHeader footer={<AppButton label="Add weigh-in" icon="add" onPress={() => setAdding(true)} />}>
+        {errorMessage ? <FormAlert tone="info" message={errorMessage} /> : null}
         <Reveal order={0} style={[styles.hero, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.heroTop}>
             <View style={styles.flex}>
@@ -55,20 +128,20 @@ export function WeightHistoryScreen() {
                 {format(latest)}
               </AppText>
             </View>
-            {entries.length > 1 ? (
+            {oldestFirst.length > 1 ? (
               <View style={[styles.change, { backgroundColor: (goal === 'gain' ? change >= 0 : change <= 0) ? colors.accentSoft : colors.warningSoft }]}>
                 <AppText variant="footnoteStrong" isNumeric>
                   {change > 0 ? '+' : change < 0 ? '−' : ''}
                   {format(Math.abs(change))}
                 </AppText>
                 <AppText variant="caption" tone="secondary">
-                  since {formatDayLabel(entries[0].date)}
+                  since {formatDayLabel(oldestFirst[0].date)}
                 </AppText>
               </View>
             ) : null}
           </View>
-          {entries.length > 1 ? (
-            <TrendChart values={entries.map((entry) => entry.weightKg)} height={150} color={colors.protein} accessibilityLabel="Weight over time" />
+          {oldestFirst.length > 1 ? (
+            <TrendChart values={oldestFirst.map((entry) => entry.weightKg)} height={150} color={colors.protein} accessibilityLabel="Weight over time" />
           ) : null}
         </Reveal>
 
@@ -110,15 +183,7 @@ export function WeightHistoryScreen() {
         isOpen={isAdding}
         onClose={() => setAdding(false)}
         title="Today’s weight"
-        footer={
-          <AppButton
-            label="Save"
-            onPress={() => {
-              setEntries((current) => [...current.filter((entry) => entry.date !== today), { id: createId('weigh'), date: today, weightKg: draft }]);
-              setAdding(false);
-            }}
-          />
-        }
+        footer={<AppButton label="Save" isLoading={isSaving} onPress={() => void saveWeighIn()} />}
       >
         <View style={styles.stepper}>
           <AppStepper label="weight" value={draft} step={0.1} minimum={30} maximum={300} formatValue={format} onChange={setDraft} />

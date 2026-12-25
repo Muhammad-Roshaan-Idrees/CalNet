@@ -50,6 +50,7 @@ export const GOAL_OPTIONS: readonly { value: WeightGoal; label: string }[] = [
 ];
 
 export const SEX_OPTIONS: readonly { value: BiologicalSex; label: string }[] = [
-  { value: 'female', label: 'Female' },
   { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+  
 ];

@@ -4,7 +4,10 @@ import { Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppButton, AppCard, AppIcon, AppSegmentedControl, AppText, FormAlert, ListRow, Reveal, Screen, SectionHeader } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
+import { supabase } from '@/lib/supabase/client';
 import { RADIUS, SPACING, TYPOGRAPHY } from '@/theme';
+
+const db = supabase as any;
 
 const SUPPORT_EMAIL = 'support@calnet.tech';
 const SITE = 'https://calnet.tech';
@@ -28,10 +31,11 @@ const QUESTIONS = [
   },
 ] as const;
 
-type FeedbackType = 'idea' | 'problem' | 'other';
+type FeedbackType = 'idea' | 'problem' | 'praise' | 'other';
 const FEEDBACK_TYPES: readonly { value: FeedbackType; label: string }[] = [
   { value: 'idea', label: 'Idea' },
   { value: 'problem', label: 'Problem' },
+  { value: 'praise', label: 'Praise' },
   { value: 'other', label: 'Other' },
 ];
 
@@ -41,7 +45,27 @@ export function HelpScreen() {
   const [openQuestion, setOpenQuestion] = useState<number | null>(0);
   const [type, setType] = useState<FeedbackType>('idea');
   const [message, setMessage] = useState('');
+  const [isSending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isSent, setSent] = useState(false);
+
+  const sendFeedback = async () => {
+    const trimmed = message.trim();
+    if (trimmed.length < 5) return;
+    setError(null);
+    setSending(true);
+    const { error: rpcError } = await db.rpc('submit_app_feedback', {
+      p_category: type,
+      p_message: trimmed,
+    });
+    setSending(false);
+    if (rpcError) {
+      setError(rpcError.message ?? 'Could not send feedback right now.');
+      return;
+    }
+    setMessage('');
+    setSent(true);
+  };
 
   return (
     <Screen hasNativeHeader>
@@ -80,17 +104,19 @@ export function HelpScreen() {
           <FormAlert tone="success" message="Thank you. It went straight to the team." />
         ) : (
           <>
+            {error ? <FormAlert message={error} /> : null}
             <AppSegmentedControl options={FEEDBACK_TYPES} selectedValue={type} onChange={setType} accessibilityLabel="Feedback type" />
             <TextInput
               value={message}
               onChangeText={setMessage}
               multiline
+              maxLength={1000}
               placeholder="What would make CalNet better for you?"
               placeholderTextColor={colors.textTertiary}
               accessibilityLabel="Your feedback"
               style={[TYPOGRAPHY.body, styles.input, { color: colors.textPrimary, backgroundColor: colors.surface, borderColor: colors.border }]}
             />
-            <AppButton label="Send" isDisabled={message.trim().length < 5} onPress={() => setSent(true)} />
+            <AppButton label={isSending ? 'Sending…' : 'Send'} isDisabled={isSending || message.trim().length < 5} onPress={() => void sendFeedback()} />
           </>
         )}
       </Reveal>
