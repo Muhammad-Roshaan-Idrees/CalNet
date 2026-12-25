@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppButton, AppIcon, AppInput, AppStepper, AppText, AppTextButton, BottomSheet, EmptyState, FormAlert, MonthCalendar, ProgressBar, Reveal, Screen } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { formatDayLabel, fromDateKey, getTodayKey } from '@/lib/dates';
-import { createId } from '@/lib/mock-network';
+import { createUuid } from '@/lib/uuid';
 import { RADIUS, SPACING } from '@/theme';
 
 import { GOAL_KINDS, type FitnessGoal, type GoalKind } from '../data/prototype-data';
@@ -92,7 +92,7 @@ function GoalSheet({ goal, onClose }: { goal?: FitnessGoal; onClose: () => void 
   const save = (changes: Partial<FitnessGoal> = {}) => {
     if (title.trim().length < 2) return setError('Give the goal a short name.');
     saveGoal({
-      id: goal?.id ?? createId('goal'),
+      id: goal?.id ?? createUuid(),
       kind,
       title: title.trim(),
       start: goal?.start ?? 0,

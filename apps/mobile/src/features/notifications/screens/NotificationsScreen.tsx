@@ -2,7 +2,17 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppIcon, AppSegmentedControl, AppText, AppTextButton, EmptyState, Reveal, Screen } from '@/components/ui';
+import {
+  AppIcon,
+  AppSegmentedControl,
+  AppText,
+  AppTextButton,
+  EmptyState,
+  Reveal,
+  Screen,
+  Skeleton,
+  SkeletonHandoff,
+} from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { RADIUS, SPACING } from '@/theme';
 
@@ -39,7 +49,7 @@ function formatAge(receivedAt: string): string {
 /** Everything CalNet and your experts have sent you, newest first. */
 export function NotificationsScreen() {
   const router = useRouter();
-  const { notifications, unreadCount, isPushOn, setPushOn, markRead, markAllRead } = useNotifications();
+  const { notifications, unreadCount, isLoading, isPushOn, isPushChecked, isEnablingPush, enablePush, markRead, markAllRead } = useNotifications();
   const [filter, setFilter] = useState<Filter>('all');
   const kinds = FILTER_KINDS[filter];
   const shown = notifications.filter((item) => !kinds || kinds.includes(item.kind));
@@ -54,7 +64,7 @@ export function NotificationsScreen() {
 
   return (
     <Screen hasNativeHeader>
-      {isPushOn ? null : <PushCard onTurnOn={() => setPushOn(true)} />}
+      {isPushChecked && !isPushOn ? <PushCard isBusy={isEnablingPush} onTurnOn={() => void enablePush()} /> : null}
 
       <AppSegmentedControl options={FILTERS} selectedValue={filter} onChange={setFilter} accessibilityLabel="Show" />
       {unreadCount > 0 ? (
@@ -63,27 +73,52 @@ export function NotificationsScreen() {
         </View>
       ) : null}
 
-      {groups.length === 0 ? (
-        <EmptyState
-          icon="mail"
-          title={filter === 'experts' ? 'No messages from experts' : 'You’re all caught up'}
-          message={filter === 'experts' ? 'When an expert replies or sends advice, you’ll see it here.' : 'Reminders, records and news from CalNet show up here.'}
-        />
-      ) : (
-        groups.map((group, index) => (
-          <Reveal key={group.label} order={index} style={styles.group}>
-            <AppText variant="overline" tone="tertiary">
-              {group.label}
-            </AppText>
-            {group.items.map((item) => (
-              <NotificationRow key={item.id} item={item} onPress={() => open(item)} />
-            ))}
-          </Reveal>
-        ))
-      )}
+      <SkeletonHandoff
+        isLoading={isLoading && notifications.length === 0}
+        skeleton={<NotificationsSkeleton />}
+      >
+        <View style={styles.list}>
+          {groups.length === 0 ? (
+            <EmptyState
+              icon="mail"
+              title={filter === 'experts' ? 'No messages from experts' : 'You’re all caught up'}
+              message={filter === 'experts' ? 'When an expert replies or sends advice, you’ll see it here.' : 'Reminders, records and news from CalNet show up here.'}
+            />
+          ) : (
+            groups.map((group, index) => (
+              <Reveal key={group.label} order={index} style={styles.group}>
+                <AppText variant="overline" tone="tertiary">
+                  {group.label}
+                </AppText>
+                {group.items.map((item) => (
+                  <NotificationRow key={item.id} item={item} onPress={() => open(item)} />
+                ))}
+              </Reveal>
+            ))
+          )}
+        </View>
+      </SkeletonHandoff>
 
       <AppTextButton label="Choose what you’re notified about" tone="secondary" onPress={() => router.push('/account/preferences')} />
     </Screen>
+  );
+}
+
+function NotificationsSkeleton() {
+  return (
+    <View style={styles.list}>
+      <Skeleton width={56} height={12} borderRadius={RADIUS.sm} />
+      {[0, 1, 2, 3].map((key) => (
+        <View key={key} style={styles.skeletonRow}>
+          <Skeleton width={42} height={42} borderRadius={RADIUS.lg} />
+          <View style={styles.skeletonText}>
+            <Skeleton width="35%" height={12} />
+            <Skeleton width="72%" height={16} />
+            <Skeleton width="90%" height={12} />
+          </View>
+        </View>
+      ))}
+    </View>
   );
 }
 
@@ -124,7 +159,7 @@ function NotificationRow({ item, onPress }: { item: AppNotification; onPress: ()
   );
 }
 
-function PushCard({ onTurnOn }: { onTurnOn: () => void }) {
+function PushCard({ isBusy, onTurnOn }: { isBusy: boolean; onTurnOn: () => void }) {
   const { colors } = useAppTheme();
   return (
     <View style={[styles.push, { backgroundColor: colors.hero }]}>
@@ -140,12 +175,13 @@ function PushCard({ onTurnOn }: { onTurnOn: () => void }) {
         </AppText>
       </View>
       <Pressable
+        disabled={isBusy}
         onPress={onTurnOn}
         accessibilityRole="button"
-        style={({ pressed }) => [styles.pushButton, { backgroundColor: colors.heroAccent, opacity: pressed ? 0.8 : 1 }]}
+        style={({ pressed }) => [styles.pushButton, { backgroundColor: colors.heroAccent, opacity: isBusy || pressed ? 0.8 : 1 }]}
       >
         <AppText variant="bodyStrong" style={{ color: colors.onHeroAccent }}>
-          Turn on
+          {isBusy ? 'Enabling…' : 'Turn on'}
         </AppText>
       </Pressable>
     </View>
@@ -154,13 +190,16 @@ function PushCard({ onTurnOn }: { onTurnOn: () => void }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
+  list: { gap: SPACING.xl },
   markAll: { marginTop: -SPACING.md, alignItems: 'flex-end' },
   group: { gap: SPACING.sm },
   row: { flexDirection: 'row', gap: SPACING.md, padding: SPACING.md, borderRadius: RADIUS.xl, borderWidth: StyleSheet.hairlineWidth },
+  skeletonRow: { flexDirection: 'row', gap: SPACING.md, padding: SPACING.md },
+  skeletonText: { flex: 1, gap: SPACING.xs, justifyContent: 'center' },
   icon: { width: 42, height: 42, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm },
-  unread: { width: 8, height: 8, borderRadius: 4 },
+  unread: { width: 8, height: 8, borderRadius: RADIUS.pill },
   push: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.lg, borderRadius: RADIUS.xl, flexWrap: 'wrap' },
-  pushButton: { height: 44, paddingHorizontal: SPACING.lg, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+  pushButton: { minHeight: 44, paddingHorizontal: SPACING.lg, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
   pushIcon: { width: 44, height: 44, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
 });

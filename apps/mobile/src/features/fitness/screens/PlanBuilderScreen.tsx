@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppButton, AppIconButton, AppInput, AppStepper, AppText, AppTextButton, FormAlert, Reveal, Screen } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { createId } from '@/lib/mock-network';
+import { createUuid } from '@/lib/uuid';
 import { RADIUS, SPACING } from '@/theme';
 
 import { ExerciseSheet } from '../components/ExerciseSheet';
@@ -29,7 +29,7 @@ export function PlanBuilderScreen() {
   const [isPicking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const draft: WorkoutPlan = { id: existing?.id ?? createId('plan'), name: name.trim(), weekdays: [...weekdays].sort(), exercises };
+  const draft: WorkoutPlan = { id: existing?.id ?? createUuid(), name: name.trim(), weekdays: [...weekdays].sort(), exercises };
   const update = (index: number, changes: Partial<PlanExercise>) =>
     setExercises((current) => current.map((item, itemIndex) => (itemIndex === index ? { ...item, ...changes } : item)));
   const move = (index: number, step: number) =>

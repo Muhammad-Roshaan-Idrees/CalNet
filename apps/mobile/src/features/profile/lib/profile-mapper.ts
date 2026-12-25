@@ -2,10 +2,51 @@ import type { Account } from '@/features/auth/auth-types';
 import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
 import type { ProfileRow } from '@/lib/supabase/database.types';
 
-import { GENDER_OPTIONS, type Gender, type PersonalDetails, type UserProfile } from '../profile-types';
+import {
+  GENDER_OPTIONS,
+  type ActivityLevel,
+  type BiologicalSex,
+  type Gender,
+  type PersonalDetails,
+  type UserProfile,
+  type WeightGoal,
+} from '../profile-types';
+
+export const PROFILE_SELECT_COLUMNS =
+  'id, full_name, date_of_birth, sex, height_cm, weight_kg, activity_level, goal, calorie_target, protein_target_g, carbs_target_g, fat_target_g, country, city, phone, avatar_url, setup_completed_at, email, gender, bmr_kcal, maintenance_kcal, targets_source, targets_updated_at, formula_version, created_at, updated_at' as const;
+
+export type MappedProfileRow = Pick<
+  ProfileRow,
+  | 'id'
+  | 'full_name'
+  | 'date_of_birth'
+  | 'sex'
+  | 'height_cm'
+  | 'weight_kg'
+  | 'activity_level'
+  | 'goal'
+  | 'calorie_target'
+  | 'protein_target_g'
+  | 'carbs_target_g'
+  | 'fat_target_g'
+  | 'country'
+  | 'city'
+  | 'phone'
+  | 'avatar_url'
+  | 'setup_completed_at'
+  | 'email'
+  | 'gender'
+  | 'bmr_kcal'
+  | 'maintenance_kcal'
+  | 'targets_source'
+  | 'targets_updated_at'
+  | 'formula_version'
+  | 'created_at'
+  | 'updated_at'
+>;
 
 /** Builds the app's account from a `profiles` row. Incomplete setups have a null profile. */
-export function toAccount(row: ProfileRow, email: string, fallbackName = ''): Account {
+export function toAccount(row: MappedProfileRow, email: string, fallbackName = ''): Account {
   return {
     id: row.id,
     email,
@@ -36,7 +77,7 @@ export function blankAccount(id: string, email: string, fullName = ''): Account 
   };
 }
 
-function toDetails(row: ProfileRow): PersonalDetails {
+function toDetails(row: MappedProfileRow): PersonalDetails {
   return {
     gender: toGender(row.gender),
     phone: row.phone ?? null,
@@ -56,15 +97,36 @@ function toGender(value: string | null | undefined): Gender | null {
   return null;
 }
 
-function toUserProfile(row: ProfileRow): UserProfile | null {
+function isBiologicalSex(value: string): value is BiologicalSex {
+  return value === 'female' || value === 'male';
+}
+
+function isActivityLevel(value: string): value is ActivityLevel {
+  return (
+    value === 'sedentary' ||
+    value === 'light' ||
+    value === 'moderate' ||
+    value === 'active' ||
+    value === 'veryActive'
+  );
+}
+
+function isWeightGoal(value: string): value is WeightGoal {
+  return value === 'lose' || value === 'maintain' || value === 'gain';
+}
+
+function toUserProfile(row: MappedProfileRow): UserProfile | null {
   if (
     !row.setup_completed_at ||
     !row.date_of_birth ||
     !row.sex ||
+    !isBiologicalSex(row.sex) ||
     row.height_cm === null ||
     row.weight_kg === null ||
     !row.activity_level ||
-    !row.goal
+    !isActivityLevel(row.activity_level) ||
+    !row.goal ||
+    !isWeightGoal(row.goal)
   ) {
     return null;
   }
@@ -78,7 +140,7 @@ function toUserProfile(row: ProfileRow): UserProfile | null {
   };
 }
 
-function toTargets(row: ProfileRow): NutritionTargets | null {
+function toTargets(row: MappedProfileRow): NutritionTargets | null {
   if (
     row.calorie_target === null ||
     row.protein_target_g === null ||

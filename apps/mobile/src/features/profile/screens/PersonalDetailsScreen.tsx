@@ -2,7 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppButton, AppChip, AppIcon, AppInput, AppText, FormAlert, Reveal, Screen } from '@/components/ui';
+import { AppButton, AppChip, AppIcon, AppInput, AppText, Reveal, Screen, useToast } from '@/components/ui';
 import { useSession } from '@/features/auth/providers/session-provider';
 import { describeCommit } from '@/features/sync/lib/describe-commit';
 import { useAppTheme } from '@/hooks/use-app-theme';
@@ -20,11 +20,10 @@ import { GENDER_OPTIONS, type Gender } from '../profile-types';
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const PHOTO_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
 
-type Message = { tone: 'success' | 'info' | 'error'; text: string };
-
 /** FR-UA-01: name, photo, birthday, gender, contact and location. Email is read-only. */
 export function PersonalDetailsScreen() {
   const { colors } = useAppTheme();
+  const toast = useToast();
   const { account, updateAccount, setAvatar } = useSession();
   const details = account?.details;
 
@@ -37,14 +36,16 @@ export function PersonalDetailsScreen() {
   const [gender, setGender] = useState<Gender | null>(details?.gender ?? null);
   const [birthDate, setBirthDate] = useState<DateParts | null>(fromIsoDate(account?.profile?.dateOfBirth));
   const [isPickingDate, setPickingDate] = useState(false);
-  const [message, setMessage] = useState<Message | null>(null);
-  const [photoMessage, setPhotoMessage] = useState<Message | null>(null);
   const [isSaving, setSaving] = useState(false);
 
   if (!account) return null;
 
+  const showCommitToast = (commit: Awaited<ReturnType<typeof updateAccount>>) => {
+    const { tone, text } = describeCommit(commit);
+    toast.show(text, tone);
+  };
+
   const choosePhoto = async () => {
-    setPhotoMessage(null);
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
@@ -55,27 +56,26 @@ export function PersonalDetailsScreen() {
     const asset = result.assets[0];
     const mimeType = (asset.mimeType ?? 'image/jpeg').toLowerCase();
     if (!PHOTO_TYPES.includes(mimeType)) {
-      setPhotoMessage({ tone: 'error', text: 'Use a JPG or PNG photo.' });
+      toast.error('Use a JPG or PNG photo.');
       return;
     }
     if (asset.fileSize && asset.fileSize > MAX_PHOTO_BYTES) {
-      setPhotoMessage({ tone: 'error', text: 'Use a photo up to 5 MB.' });
+      toast.error('Use a photo up to 5 MB.');
       return;
     }
     try {
       const commit = await setAvatar(asset.uri, mimeType === 'image/png' ? 'image/png' : 'image/jpeg');
-      setPhotoMessage(describeCommit(commit));
+      showCommitToast(commit);
     } catch (error) {
-      setPhotoMessage({ tone: 'error', text: error instanceof RemoteError ? error.message : 'Your photo couldn’t be saved.' });
+      toast.error(error instanceof RemoteError ? error.message : 'Your photo couldn’t be saved.');
     }
   };
 
   const removePhoto = async () => {
-    setPhotoMessage(null);
     try {
-      setPhotoMessage(describeCommit(await setAvatar(null)));
+      showCommitToast(await setAvatar(null));
     } catch (error) {
-      setPhotoMessage({ tone: 'error', text: error instanceof RemoteError ? error.message : 'Your photo couldn’t be removed.' });
+      toast.error(error instanceof RemoteError ? error.message : 'Your photo couldn’t be removed.');
     }
   };
 
@@ -83,20 +83,19 @@ export function PersonalDetailsScreen() {
     const values = form.validate();
     if (!values) return;
     if (birthDate && !isAllowedAge(birthDate)) {
-      setMessage({ tone: 'error', text: 'CalNet is for people aged 13 and over.' });
+      toast.error('CalNet is for people aged 13 and over.');
       return;
     }
     setSaving(true);
-    setMessage(null);
     try {
       const commit = await updateAccount({
         fullName: values.fullName,
         details: { gender, phone: values.phone || null, country: values.country, city: values.city || null },
         ...(birthDate && account.profile ? { profile: { dateOfBirth: toIsoDate(birthDate) } } : {}),
       });
-      setMessage(describeCommit(commit));
+      showCommitToast(commit);
     } catch (error) {
-      setMessage({ tone: 'error', text: error instanceof RemoteError ? error.message : 'Your details couldn’t be saved.' });
+      toast.error(error instanceof RemoteError ? error.message : 'Your details couldn’t be saved.');
     } finally {
       setSaving(false);
     }
@@ -119,10 +118,8 @@ export function PersonalDetailsScreen() {
           </View>
         </View>
       </Reveal>
-      {photoMessage ? <FormAlert tone={photoMessage.tone} message={photoMessage.text} /> : null}
 
       <Reveal order={1} style={styles.group}>
-        {message ? <FormAlert tone={message.tone} message={message.text} /> : null}
         <AppInput
           label="Full name"
           value={form.values.fullName}

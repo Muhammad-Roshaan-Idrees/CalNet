@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppCard, AppIcon, AppIconButton, AppText, BottomSheet, ListRow, MonthCalendar, Reveal, Screen } from '@/components/ui';
@@ -8,6 +8,7 @@ import { useAppTheme } from '@/hooks/use-app-theme';
 import { addDaysToKey, formatDayLabel, formatShortWeekday, fromDateKey, getTodayKey } from '@/lib/dates';
 import { RADIUS, SCREEN_GUTTER, SPACING } from '@/theme';
 
+import { clampWaterGlasses, loadWaterGlasses, saveWaterGlasses, WATER_GOAL } from '../api/water-api';
 import { FoodSheet } from '../components/FoodSheet';
 import { ThaliPlate } from '../components/ThaliPlate';
 import { DEFAULT_TARGETS } from '../lib/nutrition-targets';
@@ -15,7 +16,6 @@ import { MEAL_TYPES, type DiaryEntry, type MealType } from '../nutrition-types';
 import { useNutritionStore } from '../providers/nutrition-provider';
 
 const MAX_PLATE_SIZE = 340;
-const WATER_GOAL = 8;
 const WEEK_OFFSETS = [-6, -5, -4, -3, -2, -1, 0] as const;
 
 type OpenSheet = { meal: MealType; entry?: DiaryEntry };
@@ -69,8 +69,7 @@ export function NutritionScreen() {
         </Reveal>
 
         <Reveal order={3}>
-          {/* Keyed by day so each date starts with its own glasses. */}
-          <WaterRow key={date} />
+          <WaterRow key={date} date={date} />
         </Reveal>
 
         <Reveal order={4}>
@@ -110,13 +109,17 @@ function DayStrip({ selectedDate, targetCalories, onSelect }: DayStripProps) {
         const lastDay = selectedDate < addDaysToKey(getTodayKey(), -6) ? addDaysToKey(selectedDate, 3) : getTodayKey();
         const day = addDaysToKey(lastDay, offset);
         const isSelected = day === selectedDate;
-        const share = Math.min(getTotalsForDate(day).calories / targetCalories, 1);
+        const calories = getTotalsForDate(day).calories;
+        const isOver = targetCalories > 0 && calories > targetCalories;
+        const share = targetCalories > 0 ? Math.min(calories / targetCalories, 1) : 0;
+        const fillColor = isOver ? colors.danger : isSelected ? colors.heroAccent : colors.progress;
+
         return (
           <Pressable
             key={day}
             onPress={() => onSelect(day)}
             accessibilityRole="button"
-            accessibilityLabel={`${formatDayLabel(day)}, ${Math.round(share * 100)}% of target`}
+            accessibilityLabel={`${formatDayLabel(day)}, ${Math.round(share * 100)}% of target${isOver ? ', over limit' : ''}`}
             accessibilityState={{ selected: isSelected }}
             style={[styles.day, isSelected ? { backgroundColor: colors.hero } : null]}
           >
@@ -127,7 +130,7 @@ function DayStrip({ selectedDate, targetCalories, onSelect }: DayStripProps) {
               {fromDateKey(day).getDate()}
             </AppText>
             <View style={[styles.dayTrack, { backgroundColor: isSelected ? colors.heroTrack : colors.progressTrack }]}>
-              <View style={[styles.dayFill, { width: `${share * 100}%`, backgroundColor: isSelected ? colors.heroAccent : colors.progress }]} />
+              <View style={[styles.dayFill, { width: `${share * 100}%`, backgroundColor: fillColor }]} />
             </View>
           </Pressable>
         );
@@ -194,9 +197,36 @@ function MealSection({ label, entries, onAdd, onOpenEntry }: MealSectionProps) {
   );
 }
 
-function WaterRow() {
+/** Water glasses for the selected day, local-first and synced with `public.water_logs`. */
+function WaterRow({ date }: { date: string }) {
   const { colors } = useAppTheme();
+  const { account } = useSession();
+  const userId = account?.id;
   const [glasses, setGlasses] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId) return undefined;
+      let active = true;
+
+      void (async () => {
+        const next = await loadWaterGlasses(userId, date);
+        if (!active || next === null) return;
+        setGlasses(next);
+      })();
+
+      return () => {
+        active = false;
+      };
+    }, [date, userId]),
+  );
+
+  const updateGlasses = (next: number) => {
+    const clamped = clampWaterGlasses(next);
+    if (!userId || clamped === glasses) return;
+    setGlasses(clamped);
+    void saveWaterGlasses(userId, date, clamped);
+  };
 
   return (
     <View style={styles.water}>
@@ -215,7 +245,7 @@ function WaterRow() {
             <Pressable
               key={index}
               // Tapping the last full glass empties it again.
-              onPress={() => setGlasses(glasses === index + 1 ? index : index + 1)}
+              onPress={() => updateGlasses(glasses === index + 1 ? index : index + 1)}
               accessibilityRole="button"
               accessibilityLabel={`Glass ${index + 1}`}
               accessibilityState={{ selected: isFull }}
