@@ -37,10 +37,16 @@ function parseFilter(value?: string): Filter | null {
   return null;
 }
 
+function startOfLocalDay(date: Date): number {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+}
+
 function groupLabel(receivedAt: string): string {
-  const days = Math.floor((Date.now() - new Date(receivedAt).getTime()) / 86_400_000);
-  if (days < 1 && new Date(receivedAt).getDate() === new Date().getDate()) return 'Today';
-  if (days < 2) return 'Yesterday';
+  const received = new Date(receivedAt);
+  if (Number.isNaN(received.getTime())) return 'Earlier';
+  const dayDiff = Math.round((startOfLocalDay(new Date()) - startOfLocalDay(received)) / 86_400_000);
+  if (dayDiff <= 0) return 'Today';
+  if (dayDiff === 1) return 'Yesterday';
   return 'Earlier';
 }
 

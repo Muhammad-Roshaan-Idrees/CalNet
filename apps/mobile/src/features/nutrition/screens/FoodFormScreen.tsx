@@ -16,7 +16,8 @@ const CATEGORY_OPTIONS = (Object.keys(FOOD_CATEGORY_LABELS) as FoodCategory[]).m
 type ExtraServing = { key: string; label: string; grams: string };
 
 const toNumber = (text: string) => Number(text.replace(',', '.'));
-const isPositive = (text: string) => text.trim() !== '' && Number.isFinite(toNumber(text)) && toNumber(text) >= 0;
+const isNonNegative = (text: string) => text.trim() !== '' && Number.isFinite(toNumber(text)) && toNumber(text) >= 0;
+const isStrictlyPositive = (text: string) => text.trim() !== '' && Number.isFinite(toNumber(text)) && toNumber(text) > 0;
 
 /** Create or edit one of your own foods (FR 7–11). Only you can see them. */
 export function FoodFormScreen() {
@@ -42,21 +43,29 @@ export function FoodFormScreen() {
 
   const save = () => {
     if (name.trim().length < 2) return setError('Give the food a name.');
-    if (!isPositive(calories)) return setError('Enter the calories for one serving.');
-    if (![protein, carbs, fat].every(isPositive)) return setError('Enter protein, carbs and fat. Use 0 if it has none.');
-    if (extras.length > 0 && !isPositive(grams)) return setError('Add the weight of the first serving so other sizes can be worked out.');
-    if (extras.some((extra) => !extra.label.trim() || !isPositive(extra.grams))) return setError('Every extra serving needs a name and a weight.');
+    if (!isNonNegative(calories)) return setError('Enter the calories for one serving.');
+    if (![protein, carbs, fat].every(isNonNegative)) return setError('Enter protein, carbs and fat. Use 0 if it has none.');
+    if (grams.trim() !== '' && !isStrictlyPositive(grams)) {
+      return setError('Serving weight must be greater than 0 g (or leave it empty).');
+    }
+    if (extras.length > 0 && !isStrictlyPositive(grams)) {
+      return setError('Add a weight greater than 0 g for the first serving so other sizes can be worked out.');
+    }
+    if (extras.some((extra) => !extra.label.trim() || !isStrictlyPositive(extra.grams))) {
+      return setError('Every extra serving needs a name and a weight greater than 0 g.');
+    }
 
     const nutrients = { calories: toNumber(calories), proteinGrams: toNumber(protein), carbsGrams: toNumber(carbs), fatGrams: toNumber(fat) };
     const foodId = existing?.id ?? createUuid();
     const baseGrams = grams.trim() ? toNumber(grams) : null;
+    const divisor = baseGrams && baseGrams > 0 ? baseGrams : 1;
     const servings: Serving[] = [
       { id: `${foodId}-serving-0`, label: servingLabel.trim() || '1 serving', grams: baseGrams, nutrients },
       ...extras.map((extra, index) => ({
         id: `${foodId}-serving-${index + 1}`,
         label: extra.label.trim(),
         grams: toNumber(extra.grams),
-        nutrients: roundNutrients(scaleNutrients(nutrients, toNumber(extra.grams) / (baseGrams ?? 1))),
+        nutrients: roundNutrients(scaleNutrients(nutrients, toNumber(extra.grams) / divisor)),
       })),
     ];
     const food: Food = { id: foodId, name: name.trim(), category, source: 'personal', servings };
