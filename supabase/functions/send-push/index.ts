@@ -5,6 +5,7 @@ const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
 type NotificationRow = {
   id: string;
   user_id: string;
+  kind?: string | null;
   title: string;
   body: string | null;
   link: string | null;
@@ -44,7 +45,11 @@ Deno.serve(async (req) => {
       sound: 'default',
       title: record.title,
       body: record.body ?? '',
-      data: record.link ? { link: record.link } : {},
+      data: {
+        notificationId: record.id,
+        kind: record.kind ?? null,
+        link: record.link ?? null,
+      },
     }));
 
     const pushRes = await fetch(EXPO_PUSH_URL, {
