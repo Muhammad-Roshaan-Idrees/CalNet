@@ -33,6 +33,13 @@ export const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import("@/features/users/pages/users-page")).UsersPage }),
       },
       {
+        path: "inbox",
+        handle: { breadcrumb: "Inbox" },
+        lazy: async () => ({
+          Component: (await import("@/features/inbox/pages/inbox-page")).InboxPage,
+        }),
+      },
+      {
         path: "foods",
         handle: { breadcrumb: "Food catalogue" },
         lazy: async () => ({
