@@ -1,6 +1,7 @@
 import {
   ActivityIcon,
   DumbbellIcon,
+  InboxIcon,
   LayoutDashboardIcon,
   PackageIcon,
   ShieldCheckIcon,
@@ -36,6 +37,11 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         title: "Users",
         url: "/users",
         icon: UsersIcon,
+      },
+      {
+        title: "Inbox",
+        url: "/inbox",
+        icon: InboxIcon,
       },
       {
         title: "Food catalogue",

@@ -21,6 +21,8 @@ export type Exercise = {
   level: Level
   metValue: number
   instructions: string[]
+  demoVideoUrl: string | null
+  demoThumbUrl: string | null
   isPublished: boolean
   updatedAt: string
 }
@@ -55,6 +57,11 @@ export const LEVEL_LABELS: Record<Level, string> = {
   advanced: "Advanced",
 }
 
+const optionalUrl = z
+  .string()
+  .trim()
+  .refine((val) => val === "" || /^https?:\/\/.+/.test(val), "Enter a valid URL starting with http:// or https://")
+
 export const exerciseFormSchema = z.object({
   name: z.string().trim().min(2, "Enter the exercise name.").max(60, "Keep the name under 60 characters."),
   muscleGroup: z.enum(MUSCLE_GROUPS),
@@ -70,6 +77,8 @@ export const exerciseFormSchema = z.object({
     .string()
     .max(2000, "Keep the steps shorter.")
     .refine((text) => splitLines(text).length <= 10, "Up to 10 steps."),
+  demoVideoUrl: optionalUrl,
+  demoThumbUrl: optionalUrl,
   isPublished: z.boolean(),
 })
 
