@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { AppIcon, AppText, AppTextButton } from '@/components/ui';
@@ -6,10 +7,35 @@ import { RADIUS, SPACING } from '@/theme';
 
 import { useSync } from '../providers/sync-provider';
 
-/** One quiet line telling the user whether their changes are on the server yet. */
+const SAVED_VISIBLE_MS = 3000;
+
+/** One quiet line telling the user when changes are offline, syncing, failed, or just saved. */
 export function SyncStatusRow() {
   const { colors } = useAppTheme();
   const { isOnline, isSyncing, pendingCount, rejected, syncNow, dismissRejected } = useSync();
+  const wasBusyRef = useRef(false);
+  const [showSaved, setShowSaved] = useState(false);
+
+  const isBusy = isSyncing || pendingCount > 0;
+
+  useEffect(() => {
+    let showTimer: ReturnType<typeof setTimeout> | undefined;
+    let hideTimer: ReturnType<typeof setTimeout> | undefined;
+
+    if (isBusy) {
+      wasBusyRef.current = true;
+      showTimer = setTimeout(() => setShowSaved(false), 0);
+    } else if (wasBusyRef.current && isOnline && rejected.length === 0) {
+      wasBusyRef.current = false;
+      showTimer = setTimeout(() => setShowSaved(true), 0);
+      hideTimer = setTimeout(() => setShowSaved(false), SAVED_VISIBLE_MS);
+    }
+
+    return () => {
+      if (showTimer) clearTimeout(showTimer);
+      if (hideTimer) clearTimeout(hideTimer);
+    };
+  }, [isBusy, isOnline, rejected.length]);
 
   if (rejected.length > 0) {
     return (
@@ -21,6 +47,10 @@ export function SyncStatusRow() {
         <AppTextButton label="Dismiss" tone="danger" onPress={() => void dismissRejected()} />
       </View>
     );
+  }
+
+  if (isOnline && !isSyncing && pendingCount === 0 && !showSaved) {
+    return null;
   }
 
   const changes = `${pendingCount} ${pendingCount === 1 ? 'change' : 'changes'}`;

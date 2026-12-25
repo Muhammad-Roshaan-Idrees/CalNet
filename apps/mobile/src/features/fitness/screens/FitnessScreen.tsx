@@ -10,7 +10,7 @@ import { FONT_FAMILY, RADIUS, SCREEN_GUTTER, SPACING } from '@/theme';
 
 import { ActivitySheet } from '../components/ActivitySheet';
 import { TodayWorkoutCard } from '../components/TodayWorkoutCard';
-import { ACTIVITY_KINDS, getPlanDetails, LIMITATIONS, TRAINING_GOALS, WEEKLY_SESSION_GOAL, type ActivityRecord } from '../data/prototype-data';
+import { ACTIVITY_KINDS, getPlanDetails, LIMITATIONS, TRAINING_GOALS, type ActivityRecord } from '../data/prototype-data';
 import { EQUIPMENT_LABELS, type WorkoutPlan } from '../fitness-types';
 import { estimatePlanMinutes } from '../lib/workout-math';
 import { useFitnessPrototype } from '../providers/fitness-prototype-provider';
@@ -20,20 +20,25 @@ const UPCOMING_DAYS = 6;
 
 type DayStatus = 'done' | 'planned' | 'missed' | 'rest';
 
-/** Training: profile, the week, a suggested change, today's session, what's coming, then tools. */
+/** Training: profile, the week, today's session, what's coming, your plans, then tools. */
 export function FitnessScreen() {
   const { colors } = useAppTheme();
   const { account } = useSession();
   const router = useRouter();
-  const { plans, todaysPlan, sessions, sessionsDone, activities } = useFitnessPrototype();
+  const { plans, schedule, todaysPlan, sessions, sessionsDone, activities, fitnessProfile } = useFitnessPrototype();
   const [activitySheet, setActivitySheet] = useState<ActivityRecord | 'new' | null>(null);
 
   const today = getTodayKey();
-  // Today always shows the session on the Today card, so the week and the card agree.
-  const planFor = (date: string): WorkoutPlan | undefined =>
-    date === today
-      ? todaysPlan
-      : plans.find((plan) => plan.weekdays.includes(getWeekdayIndex(fromDateKey(date)) as WorkoutPlan['weekdays'][number]));
+  const planFor = (date: string): WorkoutPlan | undefined => {
+    const scheduled = schedule.find((item) => item.date === date);
+    if (scheduled) return plans.find((plan) => plan.id === scheduled.planId);
+    if (date === today) return todaysPlan ?? undefined;
+    return plans.find((plan) => plan.weekdays.includes(getWeekdayIndex(fromDateKey(date)) as WorkoutPlan['weekdays'][number]));
+  };
+
+  const weeklySubtitle = fitnessProfile
+    ? `${sessionsDone} of ${fitnessProfile.daysPerWeek} workouts this week`
+    : `${sessionsDone} ${sessionsDone === 1 ? 'workout' : 'workouts'} this week`;
 
   return (
     <>
@@ -44,7 +49,7 @@ export function FitnessScreen() {
               Fitness
             </AppText>
             <AppText variant="callout" tone="secondary" isNumeric>
-              {sessionsDone} of {WEEKLY_SESSION_GOAL} workouts this week
+              {weeklySubtitle}
             </AppText>
           </View>
           <AppIconButton icon="library" variant="tonal" accessibilityLabel="Exercise library" onPress={() => router.push('/fitness/exercises')} />
@@ -57,10 +62,6 @@ export function FitnessScreen() {
 
         <Reveal order={1}>
           <WeekStrip planFor={planFor} doneDates={new Set(sessions.map((session) => session.date))} />
-        </Reveal>
-
-        <Reveal order={2}>
-          <SuggestionCard />
         </Reveal>
 
         <Reveal order={2}>
@@ -322,49 +323,6 @@ function WeekStrip({ planFor, doneDates }: WeekStripProps) {
   );
 }
 
-/** An adaptive tweak to the plan, based on how the last sessions went. */
-function SuggestionCard() {
-  const { colors } = useAppTheme();
-  const { suggestion, setSuggestion, fitnessProfile } = useFitnessPrototype();
-  if (suggestion === 'dismissed') return null;
-
-  if (suggestion === 'accepted') {
-    return (
-      <View style={[styles.accepted, { backgroundColor: colors.accentSoft }]}>
-        <AppIcon name="checkCircle" size={18} color={colors.accent} />
-        <AppText variant="footnoteStrong" style={[styles.flex, { color: colors.accent }]}>
-          Leg day updated: lunges swapped for step-ups.
-        </AppText>
-        <Pressable onPress={() => setSuggestion('open')} accessibilityRole="button" hitSlop={8}>
-          <AppText variant="footnoteStrong" tone="brand">
-            Undo
-          </AppText>
-        </Pressable>
-      </View>
-    );
-  }
-
-  const isKnees = fitnessProfile?.limitations.includes('knees') ?? false;
-  return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.warning, borderWidth: 1 }]}>
-      <View style={styles.suggestionTop}>
-        <AppIcon name="sparkles" size={16} color={colors.warning} />
-        <MonoLabel color={colors.warning}>Suggested change</MonoLabel>
-      </View>
-      <AppText variant="bodyStrong">Swap walking lunges for step-ups on Leg day</AppText>
-      <AppText variant="callout" tone="secondary">
-        {isKnees
-          ? 'You marked your knees as sensitive and stopped early in the last 2 leg sessions. Step-ups are easier on the knee and train the same muscles.'
-          : 'You stopped early in the last 2 leg sessions. Step-ups train the same muscles with less strain.'}
-      </AppText>
-      <View style={styles.suggestionActions}>
-        <AppButton label="Accept" size="medium" onPress={() => setSuggestion('accepted')} style={styles.flex} />
-        <AppButton label="Dismiss" size="medium" variant="secondary" onPress={() => setSuggestion('dismissed')} style={styles.flex} />
-      </View>
-    </View>
-  );
-}
-
 function IntensityPill({ intensity }: { intensity: string }) {
   const { colors } = useAppTheme();
   const tone = intensity === 'Hard' ? colors.danger : intensity === 'Moderate' ? colors.warning : colors.accent;
@@ -414,9 +372,6 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row', marginHorizontal: -SPACING.xs },
   weekDay: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: SPACING.sm, borderRadius: RADIUS.lg },
   weekDot: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
-  suggestionTop: { flexDirection: 'row', alignItems: 'center', gap: SPACING.xs },
-  suggestionActions: { flexDirection: 'row', gap: SPACING.sm },
-  accepted: { flexDirection: 'row', alignItems: 'center', gap: SPACING.sm, padding: SPACING.md, borderRadius: RADIUS.lg },
   list: { borderRadius: RADIUS.xl, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: SPACING.lg },
   upcoming: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, minHeight: 64 },
   upcomingDay: { width: 36, alignItems: 'center' },

@@ -106,7 +106,7 @@ function Total({ value, label }: { value: number; label: string }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  summary: { flexDirection: 'row', padding: SPACING.xl, borderRadius: 28 },
+  summary: { flexDirection: 'row', padding: SPACING.xl, borderRadius: RADIUS.xl },
   total: { flex: 1, alignItems: 'center' },
   group: { gap: SPACING.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: SPACING.md, padding: SPACING.md, borderRadius: RADIUS.xl, borderWidth: StyleSheet.hairlineWidth },
