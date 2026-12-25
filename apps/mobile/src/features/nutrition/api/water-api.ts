@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { hasPending, type MergeRule } from '@/lib/offline/outbox';
+import { readOutbox, type MergeRule } from '@/lib/offline/outbox';
 import { commitChange, registerOutboxHandler, type CommitResult } from '@/lib/offline/sync-engine';
 import { supabase } from '@/lib/supabase/client';
 import { toRemoteError } from '@/lib/supabase/remote-error';
@@ -45,10 +45,16 @@ async function writeCachedWater(userId: string, date: string, glasses: number): 
   }
 }
 
-/** Loads glasses for a day; keeps the local copy when unsynced taps are still queued. */
+/** Loads glasses for a day; keeps the local copy only when an unsynced tap exists for this exact date. */
 export async function loadWaterGlasses(userId: string, date: string): Promise<number | null> {
   const cached = await readCachedWater(userId, date);
-  if (await hasPending(userId, [KIND])) return cached;
+  const outbox = await readOutbox(userId);
+  const hasPendingForDate = outbox.pending.some((entry) => {
+    if (entry.kind !== KIND) return false;
+    const payload = entry.payload as Partial<WaterPayload> | null;
+    return payload?.date === date;
+  });
+  if (hasPendingForDate) return cached;
 
   const { data, error } = await supabase
     .from('water_logs')
