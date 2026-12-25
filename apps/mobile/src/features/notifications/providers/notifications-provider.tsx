@@ -6,7 +6,11 @@ import { AppState, Platform } from 'react-native';
 import { useToast, type IconName } from '@/components/ui';
 import { supabase } from '@/lib/supabase/client';
 
-import { enablePushNotifications, isPushPermissionGranted } from '../lib/push-notifications';
+import {
+  enablePushNotifications,
+  isPushPermissionGranted,
+  syncPushTokenIfGranted,
+} from '../lib/push-notifications';
 
 const db = supabase as any;
 
@@ -92,6 +96,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const router = useRouter();
   const lastHandledResponseId = useRef<string | null>(null);
+  const lastErrorToastAt = useRef(0);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoading, setLoading] = useState(false);
   const [isPushOn, setPushOn] = useState(false);
@@ -124,10 +129,19 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       .limit(100);
     setLoading(false);
 
-    if (!error && Array.isArray(data)) {
+    if (error) {
+      const now = Date.now();
+      if (now - lastErrorToastAt.current > 15_000) {
+        lastErrorToastAt.current = now;
+        toast.error('Could not refresh notifications.');
+      }
+      return;
+    }
+
+    if (Array.isArray(data)) {
       setNotifications((data as NotificationRow[]).map(toNotification));
     }
-  }, []);
+  }, [toast]);
 
   useEffect(() => {
     let active = true;
@@ -159,6 +173,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       subscription.unsubscribe();
     };
   }, [refresh, syncPushStatus]);
+
+  // Silently re-register this device's push token after sign-in when OS permission is already granted.
+  useEffect(() => {
+    if (!userId) return;
+    void syncPushTokenIfGranted();
+  }, [userId]);
 
   // Navigate to the target screen or matching inbox tab when a push notification is tapped.
   useEffect(() => {
