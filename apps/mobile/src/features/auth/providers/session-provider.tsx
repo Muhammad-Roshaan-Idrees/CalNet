@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isAuthRetryableFetchError, type Session, type User } from '@supabase/supabase-js';
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { unregisterPushToken } from '@/features/notifications/lib/push-notifications';
 import type { NutritionTargets } from '@/features/nutrition/nutrition-types';
 import * as profileApi from '@/features/profile/api/profile-api';
 import { blankAccount, type AccountChanges } from '@/features/profile/lib/profile-mapper';
@@ -284,12 +285,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
       signOut: async () => {
         const userId = user?.id;
+        await unregisterPushToken();
         await authApi.signOut('local');
         if (userId) await profileApi.clearCachedAccount(userId);
         await adoptUser(null);
       },
       signOutEverywhere: async () => {
         const userId = user?.id;
+        await unregisterPushToken();
         await authApi.signOut('global');
         if (userId) await profileApi.clearCachedAccount(userId);
         await adoptUser(null);
