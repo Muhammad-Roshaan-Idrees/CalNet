@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { AppButton, AppChipRow, AppIconButton, AppInput, AppText, AppTextButton, FormAlert, Reveal, Screen } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { createId } from '@/lib/mock-network';
+import { createUuid } from '@/lib/uuid';
 import { RADIUS, SPACING } from '@/theme';
 
 import { roundNutrients, scaleNutrients } from '../lib/nutrient-math';
@@ -48,7 +48,7 @@ export function FoodFormScreen() {
     if (extras.some((extra) => !extra.label.trim() || !isPositive(extra.grams))) return setError('Every extra serving needs a name and a weight.');
 
     const nutrients = { calories: toNumber(calories), proteinGrams: toNumber(protein), carbsGrams: toNumber(carbs), fatGrams: toNumber(fat) };
-    const foodId = existing?.id ?? createId('personal');
+    const foodId = existing?.id ?? createUuid();
     const baseGrams = grams.trim() ? toNumber(grams) : null;
     const servings: Serving[] = [
       { id: `${foodId}-serving-0`, label: servingLabel.trim() || '1 serving', grams: baseGrams, nutrients },
@@ -127,7 +127,7 @@ export function FoodFormScreen() {
             <AppIconButton icon="delete" accessibilityLabel={`Remove size ${index + 2}`} onPress={() => setExtras((current) => current.filter((item) => item.key !== extra.key))} />
           </View>
         ))}
-        <AppTextButton label="Add another size" onPress={() => setExtras((current) => [...current, { key: createId('size'), label: '', grams: '' }])} />
+        <AppTextButton label="Add another size" onPress={() => setExtras((current) => [...current, { key: createUuid(), label: '', grams: '' }])} />
       </Reveal>
 
       {existing ? (
