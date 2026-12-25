@@ -1,6 +1,7 @@
-import type { Href } from 'expo-router';
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { useRouter, type Href } from 'expo-router';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
 
 import { useToast, type IconName } from '@/components/ui';
 import { supabase } from '@/lib/supabase/client';
@@ -67,8 +68,30 @@ function toNotification(row: NotificationRow): AppNotification {
   };
 }
 
+function defaultTabForKind(kind: unknown): 'all' | 'experts' | 'updates' {
+  if (kind === 'expert') return 'experts';
+  if (kind === 'announcement' || kind === 'security') return 'updates';
+  return 'all';
+}
+
+function resolveNotificationHref(response: Notifications.NotificationResponse): Href {
+  const data = response.notification.request.content.data;
+  const link = data?.link;
+  const tab = defaultTabForKind(data?.kind);
+
+  if (typeof link === 'string' && link.startsWith('/')) {
+    if (link === '/notifications') {
+      return `/notifications?tab=${tab}` as Href;
+    }
+    return link as Href;
+  }
+  return `/notifications?tab=${tab}` as Href;
+}
+
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
+  const router = useRouter();
+  const lastHandledResponseId = useRef<string | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoading, setLoading] = useState(false);
   const [isPushOn, setPushOn] = useState(false);
@@ -136,6 +159,36 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       subscription.unsubscribe();
     };
   }, [refresh, syncPushStatus]);
+
+  // Navigate to the target screen or matching inbox tab when a push notification is tapped.
+  useEffect(() => {
+    if (Platform.OS === 'web' || !userId) return;
+
+    const handleResponse = (response: Notifications.NotificationResponse | null) => {
+      if (!response) return;
+      const responseId = response.notification.request.identifier;
+      if (lastHandledResponseId.current === responseId) return;
+      lastHandledResponseId.current = responseId;
+
+      const notificationId = response.notification.request.content.data?.notificationId;
+      if (typeof notificationId === 'string' && notificationId.length > 0) {
+        setNotifications((current) =>
+          current.map((item) => (item.id === notificationId ? { ...item, isRead: true } : item)),
+        );
+        void db.rpc('mark_notifications_read', { p_ids: [notificationId] });
+      }
+
+      void refresh();
+      router.push(resolveNotificationHref(response));
+    };
+
+    void Notifications.getLastNotificationResponseAsync().then(handleResponse);
+    const sub = Notifications.addNotificationResponseReceivedListener(handleResponse);
+
+    return () => {
+      sub.remove();
+    };
+  }, [userId, refresh, router]);
 
   // Real-time in-app notifications whenever a new row is inserted for this user.
   useEffect(() => {

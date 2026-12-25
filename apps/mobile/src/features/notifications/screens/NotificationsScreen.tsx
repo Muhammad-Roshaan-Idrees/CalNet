@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
@@ -32,6 +32,11 @@ const FILTER_KINDS: Record<Filter, readonly NotificationKind[] | null> = {
   updates: ['announcement', 'security'],
 };
 
+function parseFilter(value?: string): Filter | null {
+  if (value === 'all' || value === 'experts' || value === 'updates') return value;
+  return null;
+}
+
 function groupLabel(receivedAt: string): string {
   const days = Math.floor((Date.now() - new Date(receivedAt).getTime()) / 86_400_000);
   if (days < 1 && new Date(receivedAt).getDate() === new Date().getDate()) return 'Today';
@@ -49,8 +54,13 @@ function formatAge(receivedAt: string): string {
 /** Everything CalNet and your experts have sent you, newest first. */
 export function NotificationsScreen() {
   const router = useRouter();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { notifications, unreadCount, isLoading, isPushOn, isPushChecked, isEnablingPush, enablePush, markRead, markAllRead } = useNotifications();
-  const [filter, setFilter] = useState<Filter>('all');
+  const activeTab = parseFilter(tab);
+  const [manualFilter, setManualFilter] = useState<{ forTab: Filter | null; value: Filter } | null>(null);
+  const filter: Filter = manualFilter && manualFilter.forTab === activeTab ? manualFilter.value : (activeTab ?? 'all');
+  const setFilter = (value: Filter) => setManualFilter({ forTab: activeTab, value });
+
   const kinds = FILTER_KINDS[filter];
   const shown = notifications.filter((item) => !kinds || kinds.includes(item.kind));
   const groups = ['Today', 'Yesterday', 'Earlier']
