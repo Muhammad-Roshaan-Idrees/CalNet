@@ -27,6 +27,10 @@ export async function isPushPermissionGranted(): Promise<boolean> {
   return status === 'granted';
 }
 
+function getEasProjectId(): string | undefined {
+  return Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
+}
+
 export async function enablePushNotifications(): Promise<PushEnableResult> {
   if (Platform.OS === 'web') {
     return { ok: false, message: 'Push notifications are only available on mobile devices.' };
@@ -36,7 +40,7 @@ export async function enablePushNotifications(): Promise<PushEnableResult> {
     await Notifications.setNotificationChannelAsync('default', {
       name: 'CalNet',
       // eslint-disable-next-line import/namespace
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 250, 250],
     });
   }
@@ -57,7 +61,7 @@ export async function enablePushNotifications(): Promise<PushEnableResult> {
     return { ok: true, tokenSaved: false, message: 'Notifications allowed (push token requires a real phone).' };
   }
 
-  const projectId = Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
+  const projectId = getEasProjectId();
   if (!projectId) {
     return { ok: true, tokenSaved: false, message: 'Permission granted. Run eas init to link a push projectId.' };
   }
@@ -73,7 +77,27 @@ export async function enablePushNotifications(): Promise<PushEnableResult> {
       return { ok: false, message: error.message ?? 'Could not register this phone for notifications.' };
     }
     return { ok: true, tokenSaved: true, message: 'Push notifications turned on' };
-  } catch (e: any) {
-    return { ok: false, message: e?.message ?? 'Could not get a push token on this build.' };
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : 'Could not get a push token on this build.';
+    return { ok: false, message };
+  }
+}
+
+/**
+ * Removes this phone's push token for the signed-in user before signing out,
+ * so a shared device stops receiving the previous account's notifications.
+ */
+export async function unregisterPushToken(): Promise<void> {
+  if (Platform.OS === 'web' || !Device.isDevice) return;
+  const projectId = getEasProjectId();
+  if (!projectId) return;
+
+  try {
+    const { status } = await Notifications.getPermissionsAsync();
+    if (status !== 'granted') return;
+    const tokenResponse = await Notifications.getExpoPushTokenAsync({ projectId });
+    await db.from('push_tokens').delete().eq('token', tokenResponse.data);
+  } catch {
+    // Non-blocking: never prevent sign-out when offline or when no token exists.
   }
 }
