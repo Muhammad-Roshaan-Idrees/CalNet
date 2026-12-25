@@ -1,10 +1,17 @@
-import { createContext, use, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { useToast } from '@/components/ui';
 import { addDaysToKey, fromDateKey, getTodayKey, getWeekdayIndex } from '@/lib/dates';
 import { supabase } from '@/lib/supabase/client';
 import { createUuid } from '@/lib/uuid';
 
+import {
+  commitWorkoutDelete,
+  commitWorkoutSave,
+  hasPendingWorkouts,
+  readCachedFitness,
+  writeCachedFitness,
+} from '../api/fitness-offline';
 import {
   ACTIVITY_KINDS,
   type ActivityKind,
@@ -69,7 +76,7 @@ function toDateKey(iso: string): string {
   return iso.slice(0, 10);
 }
 
-/** Supabase-backed fitness state shared by Home and Fitness. */
+/** Supabase-backed fitness state shared by Home and Fitness, with offline cache + workout outbox. */
 export function FitnessPrototypeProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const [fitnessProfile, setFitnessProfile] = useState<FitnessProfile | null>(null);
@@ -85,10 +92,28 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
   const [isWorkoutOpen, setWorkoutOpen] = useState(false);
   const [lastSession, setLastSession] = useState<SessionRecord | null>(null);
 
+  const cacheRef = useRef({
+    plans: [] as WorkoutPlan[],
+    sessions: [] as SessionRecord[],
+    schedule: [] as ScheduledWorkout[],
+    activities: [] as ActivityRecord[],
+    goals: [] as FitnessGoal[],
+  });
+
+  useEffect(() => {
+    cacheRef.current = { plans, sessions, schedule, activities, goals };
+  }, [plans, sessions, schedule, activities, goals]);
+
+  const persistCache = useCallback(async (userId: string, override?: Partial<typeof cacheRef.current>) => {
+    const next = { ...cacheRef.current, ...override };
+    await writeCachedFitness(userId, next);
+  }, []);
+
   const loadAll = useCallback(async () => {
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user ?? null;
     if (!user) {
       setFitnessProfile(null);
       setWeighIns([]);
@@ -101,6 +126,22 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
       return;
     }
 
+    const cached = await readCachedFitness(user.id);
+    if (cached) {
+      if (cacheRef.current.plans.length === 0 && cached.plans.length > 0) setPlans(cached.plans as WorkoutPlan[]);
+      if (cacheRef.current.sessions.length === 0 && cached.sessions.length > 0) setSessions(cached.sessions as SessionRecord[]);
+      if (cacheRef.current.schedule.length === 0 && Array.isArray(cached.schedule) && cached.schedule.length > 0) {
+        setSchedule(cached.schedule as ScheduledWorkout[]);
+      }
+      if (cacheRef.current.activities.length === 0 && Array.isArray(cached.activities) && cached.activities.length > 0) {
+        setActivities(cached.activities as ActivityRecord[]);
+      }
+      if (cacheRef.current.goals.length === 0 && Array.isArray(cached.goals) && cached.goals.length > 0) {
+        setGoals(cached.goals as FitnessGoal[]);
+      }
+    }
+
+    const pendingWorkouts = await hasPendingWorkouts(user.id);
     const [
       { data: profileRow },
       { data: planRows },
@@ -133,10 +174,11 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
         limitations: profileRow.limitations ?? [],
         notes: profileRow.notes ?? '',
       });
-    } else {
+    } else if (!cached) {
       setFitnessProfile(null);
     }
 
+    let nextPlans = cacheRef.current.plans;
     if (Array.isArray(planRows)) {
       const exByPlan = new Map<string, any[]>();
       if (Array.isArray(planExRows)) {
@@ -146,33 +188,33 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           exByPlan.set(ex.plan_id, list);
         }
       }
-      setPlans(
-        planRows.map((p: any) => ({
-          id: p.id,
-          name: p.name,
-          weekdays: (p.weekdays ?? []) as Weekday[],
-          exercises: (exByPlan.get(p.id) ?? []).map((ex: any) => ({
-            exerciseId: ex.exercise_slug,
-            sets: Number(ex.sets),
-            target: Number(ex.target),
-            restSeconds: Number(ex.rest_seconds),
-          })),
+      nextPlans = planRows.map((p: any) => ({
+        id: p.id,
+        name: p.name,
+        weekdays: (p.weekdays ?? []) as Weekday[],
+        exercises: (exByPlan.get(p.id) ?? []).map((ex: any) => ({
+          exerciseId: ex.exercise_slug,
+          sets: Number(ex.sets),
+          target: Number(ex.target),
+          restSeconds: Number(ex.rest_seconds),
         })),
-      );
+      }));
+      setPlans(nextPlans);
     }
 
+    let nextSchedule = cacheRef.current.schedule;
     if (Array.isArray(scheduleRows)) {
-      setSchedule(
-        scheduleRows.map((s: any) => ({
-          id: s.id,
-          planId: s.plan_id,
-          date: s.scheduled_date,
-          startMinutes: Number(s.start_minutes),
-        })),
-      );
+      nextSchedule = scheduleRows.map((s: any) => ({
+        id: s.id,
+        planId: s.plan_id,
+        date: s.scheduled_date,
+        startMinutes: Number(s.start_minutes),
+      }));
+      setSchedule(nextSchedule);
     }
 
-    if (Array.isArray(sessionRows)) {
+    let nextSessions = cacheRef.current.sessions;
+    if (!pendingWorkouts && Array.isArray(sessionRows)) {
       const counts = new Map<string, { done: number; total: number }>();
       if (Array.isArray(setRows)) {
         for (const st of setRows) {
@@ -182,50 +224,49 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           counts.set(st.session_id, entry);
         }
       }
-      setSessions(
-        sessionRows.map((s: any) => {
-          const stat = counts.get(s.id) ?? { done: 0, total: 0 };
-          return {
-            id: s.id,
-            planName: s.plan_name,
-            date: s.session_date,
-            durationSeconds: Number(s.duration_seconds ?? 0),
-            setsDone: stat.done,
-            setsTotal: stat.total,
-            calories: Number(s.calories ?? 0),
-            records: [],
-          };
-        }),
-      );
+      nextSessions = sessionRows.map((s: any) => {
+        const stat = counts.get(s.id) ?? { done: 0, total: 0 };
+        return {
+          id: s.id,
+          planName: s.plan_name,
+          date: s.session_date,
+          durationSeconds: Number(s.duration_seconds ?? 0),
+          setsDone: stat.done,
+          setsTotal: stat.total,
+          calories: Number(s.calories ?? 0),
+          records: [],
+        };
+      });
+      setSessions(nextSessions);
     }
 
+    let nextActivities = cacheRef.current.activities;
     if (Array.isArray(activityRows)) {
-      setActivities(
-        activityRows.map((a: any) => ({
-          id: a.id,
-          kind: a.kind as ActivityKind,
-          name: a.name ?? undefined,
-          minutes: Number(a.minutes),
-          distanceKm: a.distance_km == null ? null : Number(a.distance_km),
-          calories: Number(a.calories ?? 0),
-          date: a.activity_date,
-        })),
-      );
+      nextActivities = activityRows.map((a: any) => ({
+        id: a.id,
+        kind: a.kind as ActivityKind,
+        name: a.name ?? undefined,
+        minutes: Number(a.minutes),
+        distanceKm: a.distance_km == null ? null : Number(a.distance_km),
+        calories: Number(a.calories ?? 0),
+        date: a.activity_date,
+      }));
+      setActivities(nextActivities);
     }
 
+    let nextGoals = cacheRef.current.goals;
     if (Array.isArray(goalRows)) {
-      setGoals(
-        goalRows.map((g: any) => ({
-          id: g.id,
-          kind: g.kind as GoalKind,
-          title: g.title,
-          start: Number(g.start_value ?? 0),
-          current: Number(g.current_value ?? 0),
-          target: Number(g.target_value),
-          targetDate: g.target_date ?? null,
-          status: g.status === 'paused' ? 'paused' : 'active',
-        })),
-      );
+      nextGoals = goalRows.map((g: any) => ({
+        id: g.id,
+        kind: g.kind as GoalKind,
+        title: g.title,
+        start: Number(g.start_value ?? 0),
+        current: Number(g.current_value ?? 0),
+        target: Number(g.target_value),
+        targetDate: g.target_date ?? null,
+        status: g.status === 'paused' ? 'paused' : 'active',
+      }));
+      setGoals(nextGoals);
     }
 
     if (Array.isArray(measRows)) {
@@ -247,7 +288,15 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
       setWeighIns(nextWeighIns);
       setMeasurements(nextBody);
     }
-  }, []);
+
+    await persistCache(user.id, {
+      plans: nextPlans,
+      sessions: nextSessions,
+      schedule: nextSchedule,
+      activities: nextActivities,
+      goals: nextGoals,
+    });
+  }, [persistCache]);
 
   useEffect(() => {
     let active = true;
@@ -341,7 +390,8 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           records: [],
         };
         const finishedSets = new Set(doneSets);
-        setSessions((current) => [session, ...current]);
+        const nextSessions = [session, ...cacheRef.current.sessions];
+        setSessions(nextSessions);
         setLastSession(session);
         setActiveWorkout(null);
         setDoneSets(new Set());
@@ -349,10 +399,13 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
 
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session: authSession },
+          } = await supabase.auth.getSession();
+          const user = authSession?.user;
           if (!user) return;
-          const { error: sessionError } = await db.from('fit_sessions').insert({
+          await persistCache(user.id, { sessions: nextSessions });
+
+          const sessionRow: Record<string, unknown> = {
             id: sessionId,
             user_id: user.id,
             plan_id: asUuid(plan.id),
@@ -363,14 +416,9 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
             duration_seconds: durationSeconds,
             calories,
             status: 'completed',
-          });
-          if (sessionError) {
-            toast.error('Could not save workout.');
-            void loadAll();
-            return;
-          }
+          };
 
-          const setRows: any[] = [];
+          const setRows: Record<string, unknown>[] = [];
           plan.exercises.forEach((ex, exIndex) => {
             for (let s = 0; s < ex.sets; s += 1) {
               setRows.push({
@@ -385,27 +433,34 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
               });
             }
           });
-          if (setRows.length > 0) {
-            const { error: setsError } = await db.from('fit_session_sets').insert(setRows);
-            if (setsError) {
-              toast.error('Workout saved, but sets failed to sync.');
-              return;
-            }
+
+          const result = await commitWorkoutSave(user.id, sessionId, sessionRow, setRows);
+          if (result === 'synced') toast.success('Workout saved');
+          else if (result === 'queued') toast.info('Saved offline — will sync');
+          else {
+            toast.error('Could not save workout.');
+            void loadAll();
           }
-          toast.success('Workout saved');
         })();
       },
       dismissSummary: () => setLastSession(null),
       deleteSession: (id) => {
-        setSessions((current) => current.filter((session) => session.id !== id));
+        const nextSessions = cacheRef.current.sessions.filter((session) => session.id !== id);
+        setSessions(nextSessions);
         if (asUuid(id)) {
           void (async () => {
-            const { error } = await db.from('fit_sessions').delete().eq('id', id);
-            if (error) {
+            const {
+              data: { session: authSession },
+            } = await supabase.auth.getSession();
+            const user = authSession?.user;
+            if (!user) return;
+            await persistCache(user.id, { sessions: nextSessions });
+            const result = await commitWorkoutDelete(user.id, id);
+            if (result === 'synced') toast.success('Workout deleted');
+            else if (result === 'queued') toast.info('Deleted offline — will sync');
+            else {
               toast.error('Could not delete workout.');
               void loadAll();
-            } else {
-              toast.success('Workout deleted');
             }
           })();
         }
@@ -413,8 +468,15 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
       savePlan: (plan) => {
         const id = asUuid(plan.id) ?? createUuid();
         const normalized: WorkoutPlan = { ...plan, id };
-        setPlans((current) => (current.some((item) => item.id === id) ? current.map((item) => (item.id === id ? normalized : item)) : [...current, normalized]));
+        const nextPlans = cacheRef.current.plans.some((item) => item.id === id)
+          ? cacheRef.current.plans.map((item) => (item.id === id ? normalized : item))
+          : [...cacheRef.current.plans, normalized];
+        setPlans(nextPlans);
         void (async () => {
+          const {
+            data: { session: authSession },
+          } = await supabase.auth.getSession();
+          if (authSession?.user) await persistCache(authSession.user.id, { plans: nextPlans });
           const ok = await persistPlan(normalized, id);
           if (!ok) {
             toast.error('Could not save workout plan.');
@@ -425,10 +487,16 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
         })();
       },
       deletePlan: (id) => {
-        setPlans((current) => current.filter((plan) => plan.id !== id));
-        setSchedule((current) => current.filter((workout) => workout.planId !== id));
+        const nextPlans = cacheRef.current.plans.filter((plan) => plan.id !== id);
+        const nextSchedule = cacheRef.current.schedule.filter((workout) => workout.planId !== id);
+        setPlans(nextPlans);
+        setSchedule(nextSchedule);
         if (asUuid(id)) {
           void (async () => {
+            const {
+              data: { session: authSession },
+            } = await supabase.auth.getSession();
+            if (authSession?.user) await persistCache(authSession.user.id, { plans: nextPlans, schedule: nextSchedule });
             const { error } = await db.from('fit_plans').delete().eq('id', id);
             if (error) {
               toast.error('Could not delete workout plan.');
@@ -447,12 +515,15 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           return;
         }
         const created: ScheduledWorkout = { ...workout, id, planId: targetPlanId };
-        setSchedule((current) => [...current, created]);
+        const nextSchedule = [...cacheRef.current.schedule, created];
+        setSchedule(nextSchedule);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session: authSession },
+          } = await supabase.auth.getSession();
+          const user = authSession?.user;
           if (!user) return;
+          await persistCache(user.id, { schedule: nextSchedule });
           const { error } = await db.from('fit_schedule').insert({
             id,
             user_id: user.id,
@@ -470,9 +541,14 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
         })();
       },
       unscheduleWorkout: (id) => {
-        setSchedule((current) => current.filter((workout) => workout.id !== id));
+        const nextSchedule = cacheRef.current.schedule.filter((workout) => workout.id !== id);
+        setSchedule(nextSchedule);
         if (asUuid(id)) {
           void (async () => {
+            const {
+              data: { session: authSession },
+            } = await supabase.auth.getSession();
+            if (authSession?.user) await persistCache(authSession.user.id, { schedule: nextSchedule });
             const { error } = await db.from('fit_schedule').delete().eq('id', id);
             if (error) {
               toast.error('Could not remove scheduled workout.');
@@ -491,14 +567,17 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           id: recordId,
           calories: Math.round((metValue * weightKg * activity.minutes) / 60),
         };
-        setActivities((current) =>
-          (id ? current.map((item) => (item.id === id ? record : item)) : [record, ...current]).sort((first, second) => second.date.localeCompare(first.date)),
-        );
+        const nextActivities = (
+          id ? cacheRef.current.activities.map((item) => (item.id === id ? record : item)) : [record, ...cacheRef.current.activities]
+        ).sort((first, second) => second.date.localeCompare(first.date));
+        setActivities(nextActivities);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session: authSession },
+          } = await supabase.auth.getSession();
+          const user = authSession?.user;
           if (!user) return;
+          await persistCache(user.id, { activities: nextActivities });
           const { error } = await db.from('fit_activities').upsert({
             id: record.id,
             user_id: user.id,
@@ -518,9 +597,14 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
         })();
       },
       deleteActivity: (id) => {
-        setActivities((current) => current.filter((activity) => activity.id !== id));
+        const nextActivities = cacheRef.current.activities.filter((activity) => activity.id !== id);
+        setActivities(nextActivities);
         if (asUuid(id)) {
           void (async () => {
+            const {
+              data: { session: authSession },
+            } = await supabase.auth.getSession();
+            if (authSession?.user) await persistCache(authSession.user.id, { activities: nextActivities });
             const { error } = await db.from('fit_activities').delete().eq('id', id);
             if (error) {
               toast.error('Could not delete activity.');
@@ -534,12 +618,17 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
       saveGoal: (goal) => {
         const id = asUuid(goal.id) ?? createUuid();
         const normalized: FitnessGoal = { ...goal, id };
-        setGoals((current) => (current.some((item) => item.id === id) ? current.map((item) => (item.id === id ? normalized : item)) : [normalized, ...current]));
+        const nextGoals = cacheRef.current.goals.some((item) => item.id === id)
+          ? cacheRef.current.goals.map((item) => (item.id === id ? normalized : item))
+          : [normalized, ...cacheRef.current.goals];
+        setGoals(nextGoals);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session: authSession },
+          } = await supabase.auth.getSession();
+          const user = authSession?.user;
           if (!user) return;
+          await persistCache(user.id, { goals: nextGoals });
           const { error } = await db.from('fit_goals').upsert({
             id: normalized.id,
             user_id: user.id,
@@ -560,9 +649,14 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
         })();
       },
       deleteGoal: (id) => {
-        setGoals((current) => current.filter((goal) => goal.id !== id));
+        const nextGoals = cacheRef.current.goals.filter((goal) => goal.id !== id);
+        setGoals(nextGoals);
         if (asUuid(id)) {
           void (async () => {
+            const {
+              data: { session: authSession },
+            } = await supabase.auth.getSession();
+            if (authSession?.user) await persistCache(authSession.user.id, { goals: nextGoals });
             const { error } = await db.from('fit_goals').delete().eq('id', id);
             if (error) {
               toast.error('Could not delete goal.');
@@ -578,8 +672,9 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
         setFitnessProfile(profile);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session: authSession },
+          } = await supabase.auth.getSession();
+          const user = authSession?.user;
           if (!user) return;
           const { error } = await db.from('fit_profiles').upsert({
             user_id: user.id,
@@ -604,8 +699,9 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
         setWeighIns((current) => [...current.filter((item) => item.date !== today), { date: today, kg }]);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session: authSession },
+          } = await supabase.auth.getSession();
+          const user = authSession?.user;
           if (!user) return;
           const { error } = await supabase.from('body_measurements').insert({
             user_id: user.id,
@@ -626,8 +722,9 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
         setMeasurements((current) => [...current.filter((item) => item.date !== today), { ...measurement, id, date: today }]);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session: authSession },
+          } = await supabase.auth.getSession();
+          const user = authSession?.user;
           if (!user) return;
           const { error } = await supabase.from('body_measurements').insert({
             id,
@@ -657,13 +754,16 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           calories: Math.round(minutes * 5),
           records: [],
         };
-        setSessions((current) => [session, ...current].sort((first, second) => second.date.localeCompare(first.date)));
+        const nextSessions = [session, ...cacheRef.current.sessions].sort((first, second) => second.date.localeCompare(first.date));
+        setSessions(nextSessions);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session: authSession },
+          } = await supabase.auth.getSession();
+          const user = authSession?.user;
           if (!user) return;
-          const { error } = await db.from('fit_sessions').insert({
+          await persistCache(user.id, { sessions: nextSessions });
+          const sessionRow: Record<string, unknown> = {
             id: sessionId,
             user_id: user.id,
             plan_name: planName.slice(0, 60),
@@ -672,12 +772,13 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
             duration_seconds: minutes * 60,
             calories: session.calories,
             status: 'completed',
-          });
-          if (error) {
+          };
+          const result = await commitWorkoutSave(user.id, sessionId, sessionRow, []);
+          if (result === 'synced') toast.success('Workout logged');
+          else if (result === 'queued') toast.info('Saved offline — will sync');
+          else {
             toast.error('Could not log workout.');
             void loadAll();
-          } else {
-            toast.success('Workout logged');
           }
         })();
       },
@@ -685,7 +786,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
         activities.filter((activity) => activity.date === date).reduce((sum, activity) => sum + activity.calories, 0) +
         sessions.filter((session) => session.date === date).reduce((sum, session) => sum + session.calories, 0),
     };
-  }, [plans, sessions, schedule, activities, goals, activeWorkout, doneSets, isWorkoutOpen, lastSession, fitnessProfile, weighIns, measurements, loadAll, toast]);
+  }, [plans, sessions, schedule, activities, goals, activeWorkout, doneSets, isWorkoutOpen, lastSession, fitnessProfile, weighIns, measurements, loadAll, persistCache, toast]);
 
   return <FitnessPrototypeContext value={value}>{children}</FitnessPrototypeContext>;
 }
