@@ -5,7 +5,6 @@ import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase/client';
 
-const db = supabase as any;
 
 // Show notifications even when the app is open in the foreground.
 Notifications.setNotificationHandler({
@@ -38,7 +37,7 @@ async function ensureAndroidChannel(): Promise<void> {
 async function registerCurrentToken(projectId: string): Promise<string | null> {
   const tokenResponse = await Notifications.getExpoPushTokenAsync({ projectId });
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
-  const { error } = await db.rpc('register_push_token', {
+  const { error } = await supabase.rpc('register_push_token', {
     p_token: tokenResponse.data,
     p_platform: platform,
   });
@@ -121,7 +120,7 @@ export async function unregisterPushToken(): Promise<void> {
     const { status } = await Notifications.getPermissionsAsync();
     if (status !== 'granted') return;
     const tokenResponse = await Notifications.getExpoPushTokenAsync({ projectId });
-    await db.from('push_tokens').delete().eq('token', tokenResponse.data);
+    await supabase.from('push_tokens').delete().eq('token', tokenResponse.data);
   } catch {
     // Non-blocking: never prevent sign-out when offline or when no token exists.
   }

@@ -15,7 +15,6 @@ import { FOOD_CATALOGUE } from '../data/food-catalogue';
 import { roundNutrients, scaleNutrients, sumNutrients } from '../lib/nutrient-math';
 import type { DiaryEntry, Food, FoodCategory, MealType, Nutrients, Serving } from '../nutrition-types';
 
-const db = supabase as any;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const asUuid = (id: string | null | undefined) => (id && UUID_RE.test(id) ? id : null);
 
@@ -251,7 +250,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
         .eq('user_id', user.id)
         .order('logged_at', { ascending: true })
         .limit(500),
-      db.from('user_foods').select(USER_FOOD_COLUMNS).eq('user_id', user.id).order('name'),
+      supabase.from('user_foods').select(USER_FOOD_COLUMNS).eq('user_id', user.id).order('name'),
     ]);
 
     if (diaryError || userFoodsError) {
@@ -428,7 +427,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
           const user = session?.user;
           if (!user) return;
           await persistCache(user.id, stateRef.current.entries, nextPersonal, stateRef.current.catalogFoods);
-          const { error } = await db.from('user_foods').upsert({
+          const { error } = await supabase.from('user_foods').upsert({
             id: normalized.id,
             user_id: user.id,
             name: normalized.name.trim(),
@@ -454,7 +453,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
             } = await supabase.auth.getSession();
             const user = session?.user;
             if (user) await persistCache(user.id, stateRef.current.entries, nextPersonal, stateRef.current.catalogFoods);
-            const { error } = await db.from('user_foods').delete().eq('id', foodId);
+            const { error } = await supabase.from('user_foods').delete().eq('id', foodId);
             if (error) {
               toast.error('Could not delete food.');
               void refresh();

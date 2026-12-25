@@ -8,7 +8,6 @@ import { supabase } from '@/lib/supabase/client';
 import { createUuid } from '@/lib/uuid';
 import { RADIUS, SPACING } from '@/theme';
 
-const db = supabase as any;
 
 type Profession = 'nutritionist' | 'trainer' | 'both';
 
@@ -126,7 +125,7 @@ export function ExpertApplicationScreen() {
         uploadedPaths.push(storagePath);
       }
 
-      const { error: rpcError } = await db.rpc('submit_expert_application', {
+      const { error: rpcError } = await supabase.rpc('submit_expert_application', {
         p_profession: profession,
         p_qualification: qualification.trim(),
         p_years: years,
@@ -152,7 +151,7 @@ export function ExpertApplicationScreen() {
     setError(null);
     setBusy(true);
     try {
-      const { error: rpcError } = await db.rpc('withdraw_expert_application');
+      const { error: rpcError } = await supabase.rpc('withdraw_expert_application');
       if (rpcError) throw rpcError;
       await loadLatest();
     } catch (e: any) {

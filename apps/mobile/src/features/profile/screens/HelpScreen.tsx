@@ -7,7 +7,6 @@ import { useAppTheme } from '@/hooks/use-app-theme';
 import { supabase } from '@/lib/supabase/client';
 import { RADIUS, SPACING, TYPOGRAPHY } from '@/theme';
 
-const db = supabase as any;
 
 const SUPPORT_EMAIL = 'support@calnet.tech';
 const SITE = 'https://calnet.tech';
@@ -54,7 +53,7 @@ export function HelpScreen() {
     if (trimmed.length < 5) return;
     setError(null);
     setSending(true);
-    const { error: rpcError } = await db.rpc('submit_app_feedback', {
+    const { error: rpcError } = await supabase.rpc('submit_app_feedback', {
       p_category: type,
       p_message: trimmed,
     });
