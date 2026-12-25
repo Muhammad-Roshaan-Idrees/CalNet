@@ -25,7 +25,6 @@ import {
 } from '../data/prototype-data';
 import type { Equipment, Weekday, WorkoutPlan } from '../fitness-types';
 
-const db = supabase as any;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const asUuid = (id: string | null | undefined) => (id && UUID_RE.test(id) ? id : null);
 
@@ -153,25 +152,25 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
       { data: goalRows },
       { data: measRows },
     ] = await Promise.all([
-      db.from('fit_profiles').select('*').eq('user_id', user.id).maybeSingle(),
-      db.from('fit_plans').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
-      db.from('fit_plan_exercises').select('*').eq('user_id', user.id).order('position', { ascending: true }),
-      db.from('fit_schedule').select('*').eq('user_id', user.id).order('scheduled_date', { ascending: true }),
-      db.from('fit_sessions').select('*').eq('user_id', user.id).order('session_date', { ascending: false }).limit(200),
-      db.from('fit_session_sets').select('session_id, is_done').eq('user_id', user.id),
-      db.from('fit_activities').select('*').eq('user_id', user.id).order('activity_date', { ascending: false }).limit(200),
-      db.from('fit_goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
+      supabase.from('fit_profiles').select('*').eq('user_id', user.id).maybeSingle(),
+      supabase.from('fit_plans').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
+      supabase.from('fit_plan_exercises').select('*').eq('user_id', user.id).order('position', { ascending: true }),
+      supabase.from('fit_schedule').select('*').eq('user_id', user.id).order('scheduled_date', { ascending: true }),
+      supabase.from('fit_sessions').select('*').eq('user_id', user.id).order('session_date', { ascending: false }).limit(200),
+      supabase.from('fit_session_sets').select('session_id, is_done').eq('user_id', user.id),
+      supabase.from('fit_activities').select('*').eq('user_id', user.id).order('activity_date', { ascending: false }).limit(200),
+      supabase.from('fit_goals').select('*').eq('user_id', user.id).order('created_at', { ascending: false }),
       supabase.from('body_measurements').select('*').eq('user_id', user.id).order('recorded_at', { ascending: true }).limit(200),
     ]);
 
     if (profileRow) {
       setFitnessProfile({
-        goal: profileRow.goal,
-        level: profileRow.level,
+        goal: profileRow.goal as FitnessProfile['goal'],
+        level: profileRow.level as FitnessProfile['level'],
         daysPerWeek: Number(profileRow.days_per_week),
         sessionMinutes: Number(profileRow.session_minutes),
         equipment: (profileRow.equipment ?? []) as Equipment[],
-        limitations: profileRow.limitations ?? [],
+        limitations: (profileRow.limitations ?? []) as FitnessProfile['limitations'],
         notes: profileRow.notes ?? '',
       });
     } else if (!cached) {
@@ -328,7 +327,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
     const isTodayDone = sessions.some((s) => s.date === today);
 
     const persistPlan = async (plan: WorkoutPlan, planId: string) => {
-      const { error } = await db.rpc('save_fit_plan', {
+      const { error } = await supabase.rpc('save_fit_plan', {
         p_plan_id: planId,
         p_name: plan.name.trim(),
         p_weekdays: plan.weekdays,
@@ -497,7 +496,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
               data: { session: authSession },
             } = await supabase.auth.getSession();
             if (authSession?.user) await persistCache(authSession.user.id, { plans: nextPlans, schedule: nextSchedule });
-            const { error } = await db.from('fit_plans').delete().eq('id', id);
+            const { error } = await supabase.from('fit_plans').delete().eq('id', id);
             if (error) {
               toast.error('Could not delete workout plan.');
               void loadAll();
@@ -524,7 +523,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           const user = authSession?.user;
           if (!user) return;
           await persistCache(user.id, { schedule: nextSchedule });
-          const { error } = await db.from('fit_schedule').insert({
+          const { error } = await supabase.from('fit_schedule').insert({
             id,
             user_id: user.id,
             plan_id: targetPlanId,
@@ -549,7 +548,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
               data: { session: authSession },
             } = await supabase.auth.getSession();
             if (authSession?.user) await persistCache(authSession.user.id, { schedule: nextSchedule });
-            const { error } = await db.from('fit_schedule').delete().eq('id', id);
+            const { error } = await supabase.from('fit_schedule').delete().eq('id', id);
             if (error) {
               toast.error('Could not remove scheduled workout.');
               void loadAll();
@@ -578,7 +577,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           const user = authSession?.user;
           if (!user) return;
           await persistCache(user.id, { activities: nextActivities });
-          const { error } = await db.from('fit_activities').upsert({
+          const { error } = await supabase.from('fit_activities').upsert({
             id: record.id,
             user_id: user.id,
             kind: record.kind,
@@ -605,7 +604,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
               data: { session: authSession },
             } = await supabase.auth.getSession();
             if (authSession?.user) await persistCache(authSession.user.id, { activities: nextActivities });
-            const { error } = await db.from('fit_activities').delete().eq('id', id);
+            const { error } = await supabase.from('fit_activities').delete().eq('id', id);
             if (error) {
               toast.error('Could not delete activity.');
               void loadAll();
@@ -629,7 +628,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           const user = authSession?.user;
           if (!user) return;
           await persistCache(user.id, { goals: nextGoals });
-          const { error } = await db.from('fit_goals').upsert({
+          const { error } = await supabase.from('fit_goals').upsert({
             id: normalized.id,
             user_id: user.id,
             kind: normalized.kind,
@@ -657,7 +656,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
               data: { session: authSession },
             } = await supabase.auth.getSession();
             if (authSession?.user) await persistCache(authSession.user.id, { goals: nextGoals });
-            const { error } = await db.from('fit_goals').delete().eq('id', id);
+            const { error } = await supabase.from('fit_goals').delete().eq('id', id);
             if (error) {
               toast.error('Could not delete goal.');
               void loadAll();
@@ -676,7 +675,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           } = await supabase.auth.getSession();
           const user = authSession?.user;
           if (!user) return;
-          const { error } = await db.from('fit_profiles').upsert({
+          const { error } = await supabase.from('fit_profiles').upsert({
             user_id: user.id,
             goal: profile.goal,
             level: profile.level,
