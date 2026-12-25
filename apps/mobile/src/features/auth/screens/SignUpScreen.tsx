@@ -6,6 +6,7 @@ import { AppButton, AppCheckbox, AppInput, AppText, AppTextButton, FormAlert, Re
 import { useZodForm } from '@/hooks/use-zod-form';
 import { SPACING } from '@/theme';
 
+import { signInWithGoogle } from '../api/auth-api';
 import { signUpSchema } from '../auth-schema';
 import { AuthHeader } from '../components/AuthHeader';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
@@ -22,6 +23,7 @@ export function SignUpScreen() {
   const form = useZodForm(signUpSchema, { fullName: '', email: '', password: '', hasAcceptedTerms: false });
   const [formMessage, setFormMessage] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
   const [isSubmitting, setSubmitting] = useState(false);
+  const [isGoogleLoading, setGoogleLoading] = useState(false);
 
   const handleSubmit = async () => {
     const values = form.validate();
@@ -29,11 +31,21 @@ export function SignUpScreen() {
     setFormMessage(null);
     setSubmitting(true);
     try {
-      // Success moves to the code screen (or straight in, if confirmation is off).
       await signUp(values);
     } catch (error) {
       setFormMessage({ tone: 'error', text: toAuthError(error).message });
       setSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    setFormMessage(null);
+    setGoogleLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      setFormMessage({ tone: 'error', text: toAuthError(error).message });
+      setGoogleLoading(false);
     }
   };
 
@@ -42,7 +54,7 @@ export function SignUpScreen() {
       hasNativeHeader
       footer={
         <>
-          <AppButton label="Create account" onPress={handleSubmit} isLoading={isSubmitting} />
+          <AppButton label="Create account" onPress={handleSubmit} isLoading={isSubmitting} isDisabled={isGoogleLoading} />
           <View style={styles.switchRow}>
             <AppText variant="footnote" tone="secondary">
               Have an account?
@@ -55,10 +67,7 @@ export function SignUpScreen() {
       <AuthHeader title="Create your account" subtitle="It takes less than a minute." />
 
       <Reveal order={2} style={styles.group}>
-        <GoogleSignInButton
-          onPress={() => setFormMessage({ tone: 'info', text: 'Google sign-up is coming soon.' })}
-          isDisabled={isSubmitting}
-        />
+        <GoogleSignInButton onPress={() => void handleGoogle()} isLoading={isGoogleLoading} isDisabled={isSubmitting} />
         <OrDivider />
       </Reveal>
 

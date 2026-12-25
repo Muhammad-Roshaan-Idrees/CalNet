@@ -6,11 +6,12 @@ import { AppButton, AppInput, AppText, AppTextButton, FormAlert, Reveal, Screen 
 import { useZodForm } from '@/hooks/use-zod-form';
 import { SPACING } from '@/theme';
 
+import { signInWithGoogle } from '../api/auth-api';
 import { signInSchema } from '../auth-schema';
-import { toAuthError } from '../lib/auth-errors';
 import { AuthHeader } from '../components/AuthHeader';
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { OrDivider } from '../components/OrDivider';
+import { toAuthError } from '../lib/auth-errors';
 import { useSession } from '../providers/session-provider';
 
 export function SignInScreen() {
@@ -20,6 +21,7 @@ export function SignInScreen() {
   const form = useZodForm(signInSchema, { email: '', password: '' });
   const [formMessage, setFormMessage] = useState<{ tone: 'error' | 'info'; text: string } | null>(null);
   const [isSubmitting, setSubmitting] = useState(false);
+  const [isGoogleLoading, setGoogleLoading] = useState(false);
 
   const handleSubmit = async () => {
     const values = form.validate();
@@ -27,11 +29,21 @@ export function SignInScreen() {
     setFormMessage(null);
     setSubmitting(true);
     try {
-      // On success the session changes and the router moves on by itself.
       await signIn(values);
     } catch (error) {
       setFormMessage({ tone: 'error', text: toAuthError(error).message });
       setSubmitting(false);
+    }
+  };
+
+  const handleGoogle = async () => {
+    setFormMessage(null);
+    setGoogleLoading(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      setFormMessage({ tone: 'error', text: toAuthError(error).message });
+      setGoogleLoading(false);
     }
   };
 
@@ -40,7 +52,7 @@ export function SignInScreen() {
       hasNativeHeader
       footer={
         <>
-          <AppButton label="Sign in" onPress={handleSubmit} isLoading={isSubmitting} />
+          <AppButton label="Sign in" onPress={handleSubmit} isLoading={isSubmitting} isDisabled={isGoogleLoading} />
           <View style={styles.switchRow}>
             <AppText variant="footnote" tone="secondary">
               New to CalNet?
@@ -53,10 +65,7 @@ export function SignInScreen() {
       <AuthHeader title="Welcome back" subtitle="Sign in to continue." />
 
       <Reveal order={2} style={styles.group}>
-        <GoogleSignInButton
-          onPress={() => setFormMessage({ tone: 'info', text: 'Google sign-in is coming soon.' })}
-          isDisabled={isSubmitting}
-        />
+        <GoogleSignInButton onPress={() => void handleGoogle()} isLoading={isGoogleLoading} isDisabled={isSubmitting} />
         <OrDivider />
       </Reveal>
 
