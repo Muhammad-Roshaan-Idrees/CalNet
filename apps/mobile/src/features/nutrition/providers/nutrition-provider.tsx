@@ -337,8 +337,8 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
           if (!user) return;
           await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
           const result = await commitDiaryUpsert(user.id, created.id, [toEntryRow(user.id, created)]);
-          if (result === 'synced') toast.success('Meal logged');
-          else if (result === 'queued') toast.info('Saved offline — will sync');
+          if (result.status === 'saved') toast.success('Meal logged');
+          else if (result.status === 'queued') toast.info('Saved offline — will sync');
           else {
             toast.error('Could not log food.');
             void refresh();
@@ -363,8 +363,8 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
             created[0].id,
             created.map((item) => toEntryRow(user.id, item)),
           );
-          if (result === 'synced') toast.success('Meals logged');
-          else if (result === 'queued') toast.info('Saved offline — will sync');
+          if (result.status === 'saved') toast.success('Meals logged');
+          else if (result.status === 'queued') toast.info('Saved offline — will sync');
           else {
             toast.error('Could not log foods.');
             void refresh();
@@ -387,8 +387,8 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
           if (!user || !updated) return;
           await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
           const result = await commitDiaryUpsert(user.id, updated.id, [toEntryRow(user.id, updated)]);
-          if (result === 'synced') toast.success('Entry updated');
-          else if (result === 'queued') toast.info('Updated offline — will sync');
+          if (result.status === 'saved') toast.success('Entry updated');
+          else if (result.status === 'queued') toast.info('Updated offline — will sync');
           else {
             toast.error('Could not update entry.');
             void refresh();
@@ -406,8 +406,8 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
           if (!user) return;
           await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
           const result = await commitDiaryDelete(user.id, entryId);
-          if (result === 'synced') toast.success('Entry deleted');
-          else if (result === 'queued') toast.info('Deleted offline — will sync');
+          if (result.status === 'saved') toast.success('Entry deleted');
+          else if (result.status === 'queued') toast.info('Deleted offline — will sync');
           else {
             toast.error('Could not delete entry.');
             void refresh();
