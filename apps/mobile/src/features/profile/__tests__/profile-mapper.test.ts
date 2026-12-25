@@ -1,7 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
 
-import type { ProfileRow } from '@/lib/supabase/database.types';
-
 import {
   applyAccountChanges,
   blankAccount,
@@ -9,9 +7,10 @@ import {
   toAccount,
   toProfileColumns,
   toTargetsColumns,
+  type MappedProfileRow,
 } from '../lib/profile-mapper';
 
-const freshRow: ProfileRow = {
+const freshRow: MappedProfileRow = {
   id: 'u1',
   full_name: 'Ayesha Khan',
   date_of_birth: null,
@@ -33,14 +32,14 @@ const freshRow: ProfileRow = {
   gender: null,
   bmr_kcal: null,
   maintenance_kcal: null,
-  targets_source: null,
+  targets_source: 'recommended',
   targets_updated_at: null,
   formula_version: null,
   created_at: '2026-11-26T00:00:00Z',
   updated_at: '2026-11-26T00:00:00Z',
 };
 
-const completedRow: ProfileRow = {
+const completedRow: MappedProfileRow = {
   ...freshRow,
   date_of_birth: '1999-04-12',
   sex: 'female',

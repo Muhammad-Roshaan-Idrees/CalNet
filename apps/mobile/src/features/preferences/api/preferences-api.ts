@@ -3,18 +3,42 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { hasPending, type MergeRule } from '@/lib/offline/outbox';
 import { commitChange, registerOutboxHandler, type CommitResult } from '@/lib/offline/sync-engine';
 import { supabase } from '@/lib/supabase/client';
-import type { UserPreferencesRow } from '@/lib/supabase/database.types';
+import type { Json, UserPreferencesRow } from '@/lib/supabase/database.types';
 import { toRemoteError } from '@/lib/supabase/remote-error';
+import type { MeasurementUnits } from '@/lib/units';
+import type { AppearancePreference } from '@/theme';
 
 import { DEFAULT_PREFERENCES, NOTIFICATION_COLUMNS, type NotificationKey, type Preferences } from '../preferences-types';
 
 const CACHE_KEY_PREFIX = 'calnet:preferences:v1:';
 const KIND = 'preferences.update';
 
-export function toPreferences(row: UserPreferencesRow): Preferences {
+const PREFERENCES_COLUMNS =
+  'measurement_units, appearance, notify_nutrition, notify_workouts, notify_consultations, notify_expert_messages, notify_announcements' as const;
+
+type SelectedPreferencesRow = Pick<
+  UserPreferencesRow,
+  | 'measurement_units'
+  | 'appearance'
+  | 'notify_nutrition'
+  | 'notify_workouts'
+  | 'notify_consultations'
+  | 'notify_expert_messages'
+  | 'notify_announcements'
+>;
+
+function parseUnits(value: string): MeasurementUnits {
+  return value === 'imperial' || value === 'metric' ? value : DEFAULT_PREFERENCES.units;
+}
+
+function parseAppearance(value: string): AppearancePreference {
+  return value === 'light' || value === 'dark' || value === 'system' ? value : DEFAULT_PREFERENCES.appearance;
+}
+
+export function toPreferences(row: SelectedPreferencesRow): Preferences {
   return {
-    units: row.measurement_units,
-    appearance: row.appearance,
+    units: parseUnits(row.measurement_units),
+    appearance: parseAppearance(row.appearance),
     notifications: {
       nutrition: row.notify_nutrition,
       workouts: row.notify_workouts,
@@ -56,7 +80,11 @@ async function writeCachedPreferences(userId: string, preferences: Preferences):
 /** Server copy, unless this phone has unsynced changes (they are newer). */
 export async function loadPreferences(userId: string): Promise<Preferences | null> {
   if (await hasPending(userId, [KIND])) return readCachedPreferences(userId);
-  const { data, error } = await supabase.from('user_preferences').select('*').eq('user_id', userId).maybeSingle();
+  const { data, error } = await supabase
+    .from('user_preferences')
+    .select(PREFERENCES_COLUMNS)
+    .eq('user_id', userId)
+    .maybeSingle();
   if (error || !data) return null;
   const preferences = toPreferences(data);
   await writeCachedPreferences(userId, preferences);
@@ -85,6 +113,6 @@ export async function savePreferences(
 }
 
 registerOutboxHandler(KIND, async (raw) => {
-  const { error, status } = await supabase.rpc('update_my_preferences', { p_changes: raw as Record<string, unknown> });
+  const { error, status } = await supabase.rpc('update_my_preferences', { p_changes: raw as Json });
   if (error) throw toRemoteError(error, status);
 });

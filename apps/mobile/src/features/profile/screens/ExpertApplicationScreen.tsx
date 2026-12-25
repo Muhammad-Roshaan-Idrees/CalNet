@@ -1,11 +1,14 @@
 import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppButton, AppIcon, AppInput, AppStepper, AppText, AppTextButton, FormAlert, Reveal, Screen } from '@/components/ui';
 import { useAppTheme } from '@/hooks/use-app-theme';
-import { createId } from '@/lib/mock-network';
+import { supabase } from '@/lib/supabase/client';
+import { createUuid } from '@/lib/uuid';
 import { RADIUS, SPACING } from '@/theme';
+
+const db = supabase as any;
 
 type Profession = 'nutritionist' | 'trainer' | 'both';
 
@@ -16,38 +19,164 @@ const PROFESSIONS: readonly { value: Profession; label: string; text: string }[]
 ];
 const SPECIALIZATIONS = ['Weight loss', 'Diabetes', 'Sports nutrition', 'PCOS', 'Strength', 'Rehab', 'Pregnancy', 'Kids'] as const;
 
-type Document = { id: string; name: string };
-type Status = 'form' | 'review';
+type DocumentDraft = { id: string; name: string; uri: string; mimeType: string };
+type ApplicationStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
+
+type ExistingApplication = {
+  id: string;
+  status: ApplicationStatus;
+  rejection_reason: string | null;
+  submitted_at: string;
+};
 
 /** Apply for Expert status from your own account, and follow the review (FR 86–90). */
 export function ExpertApplicationScreen() {
   const { colors } = useAppTheme();
-  const [status, setStatus] = useState<Status>('form');
+  const [existing, setExisting] = useState<ExistingApplication | null>(null);
+  const [isLoading, setLoading] = useState(true);
+  const [isBusy, setBusy] = useState(false);
+
   const [profession, setProfession] = useState<Profession>('nutritionist');
   const [qualification, setQualification] = useState('');
   const [years, setYears] = useState(3);
   const [specializations, setSpecializations] = useState<string[]>([]);
-  const [documents, setDocuments] = useState<Document[]>([]);
+  const [documents, setDocuments] = useState<DocumentDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  const loadLatest = useCallback(async () => {
+    setLoading(true);
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setExisting(null);
+      setLoading(false);
+      return;
+    }
+    const { data, error: loadError } = await db
+      .from('expert_applications')
+      .select('id, status, rejection_reason, submitted_at')
+      .eq('user_id', user.id)
+      .order('submitted_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (loadError) {
+      setError(loadError.message ?? 'Could not check your application status.');
+    }
+    setExisting((data as ExistingApplication | null) ?? null);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void Promise.resolve().then(() => {
+      if (active) void loadLatest();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadLatest]);
 
   const addDocument = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
     if (result.canceled) return;
     const asset = result.assets[0];
-    setDocuments((current) => [...current, { id: createId('doc'), name: asset.fileName ?? `Document ${current.length + 1}` }]);
+    const mimeType = asset.mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
+    setDocuments((current) => [
+      ...current,
+      {
+        id: createUuid(),
+        name: asset.fileName ?? `Document ${current.length + 1}`,
+        uri: asset.uri,
+        mimeType,
+      },
+    ]);
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (qualification.trim().length < 3) return setError('Add your main qualification.');
     if (specializations.length === 0) return setError('Pick at least one specialization.');
     if (documents.length === 0) return setError('Add a photo of your degree or certificate.');
+
     setError(null);
-    setStatus('review');
+    setBusy(true);
+    const uploadedPaths: string[] = [];
+    try {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error('Please sign in first.');
+
+      for (const doc of documents) {
+        const ext = doc.mimeType === 'image/png' ? 'png' : 'jpg';
+        const fileName = `${doc.id}.${ext}`;
+        const storagePath = `${user.id}/${fileName}`;
+
+        const formData = new FormData();
+        formData.append('file', {
+          uri: doc.uri,
+          name: fileName,
+          type: doc.mimeType,
+        } as unknown as Blob);
+
+        const { error: uploadError } = await supabase.storage
+          .from('expert-documents')
+          .upload(storagePath, formData, { upsert: false });
+        if (uploadError) throw uploadError;
+        uploadedPaths.push(storagePath);
+      }
+
+      const { error: rpcError } = await db.rpc('submit_expert_application', {
+        p_profession: profession,
+        p_qualification: qualification.trim(),
+        p_years: years,
+        p_specializations: specializations,
+        p_documents: uploadedPaths,
+      });
+      if (rpcError) throw rpcError;
+
+      setDocuments([]);
+      await loadLatest();
+    } catch (e: any) {
+      if (uploadedPaths.length > 0) {
+        await supabase.storage.from('expert-documents').remove(uploadedPaths);
+      }
+      setError(e?.message ?? 'Could not send your application. Try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  if (status === 'review') {
+  const withdraw = async () => {
+    if (isBusy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      const { error: rpcError } = await db.rpc('withdraw_expert_application');
+      if (rpcError) throw rpcError;
+      await loadLatest();
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not withdraw application.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (isLoading) {
     return (
       <Screen hasNativeHeader>
+        <AppText variant="callout" tone="secondary">
+          Checking your application status…
+        </AppText>
+      </Screen>
+    );
+  }
+
+  if (existing?.status === 'pending') {
+    const submittedDate = new Date(existing.submitted_at).toLocaleDateString();
+    return (
+      <Screen hasNativeHeader>
+        {error ? <FormAlert message={error} /> : null}
         <Reveal order={0} style={[styles.status, { backgroundColor: colors.hero }]}>
           <View style={[styles.statusIcon, { backgroundColor: colors.heroSurface }]}>
             <AppIcon name="history" size={26} color={colors.heroAccent} />
@@ -60,22 +189,43 @@ export function ExpertApplicationScreen() {
           </AppText>
         </Reveal>
         <Reveal order={1} style={styles.steps}>
-          <Step label="Application sent" detail="Today" state="done" />
+          <Step label="Application sent" detail={submittedDate} state="done" />
           <Step label="Documents checked" detail="In progress" state="current" />
           <Step label="Decision" detail="If anything is missing, you can fix it and send it again" state="next" isLast />
         </Reveal>
-        <AppTextButton label="Withdraw application" tone="danger" onPress={() => setStatus('form')} />
+        <AppTextButton label={isBusy ? 'Withdrawing…' : 'Withdraw application'} tone="danger" onPress={() => void withdraw()} />
+      </Screen>
+    );
+  }
+
+  if (existing?.status === 'approved') {
+    return (
+      <Screen hasNativeHeader>
+        <Reveal order={0} style={[styles.status, { backgroundColor: colors.hero }]}>
+          <View style={[styles.statusIcon, { backgroundColor: colors.heroSurface }]}>
+            <AppIcon name="verified" size={26} color={colors.heroAccent} />
+          </View>
+          <AppText variant="title" style={{ color: colors.onHero }}>
+            You’re an approved expert
+          </AppText>
+          <AppText variant="callout" style={{ color: colors.onHeroMuted }}>
+            Your documents have been verified by the CalNet team.
+          </AppText>
+        </Reveal>
       </Screen>
     );
   }
 
   return (
-    <Screen hasNativeHeader footer={<AppButton label="Send application" onPress={submit} />}>
+    <Screen hasNativeHeader footer={<AppButton label={isBusy ? 'Sending…' : 'Send application'} isDisabled={isBusy} onPress={() => void submit()} />}>
       <Reveal order={0}>
         <AppText variant="body" tone="secondary">
           Experts give paid video consultations in CalNet. Only verified professionals are approved.
         </AppText>
       </Reveal>
+      {existing?.status === 'rejected' && existing.rejection_reason ? (
+        <FormAlert message={`Previous application needed changes: ${existing.rejection_reason}`} />
+      ) : null}
       {error ? <FormAlert message={error} /> : null}
 
       <Reveal order={1} style={styles.group}>

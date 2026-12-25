@@ -1,7 +1,16 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppButton, AppIcon, AppInput, AppText, FormAlert, OfflineNotice, Reveal, Screen } from '@/components/ui';
+import {
+  AppIcon,
+  AppInput,
+  AppText,
+  FormAlert,
+  HoldToConfirmButton,
+  OfflineNotice,
+  Reveal,
+  Screen,
+} from '@/components/ui';
 import { toAuthError } from '@/features/auth/lib/auth-errors';
 import { useSession } from '@/features/auth/providers/session-provider';
 import { useAppTheme } from '@/hooks/use-app-theme';
@@ -12,28 +21,32 @@ const CONFIRM_WORD = 'DELETE';
 
 const CONSEQUENCES = [
   { title: 'Access ends straight away', text: 'You are signed out of every device.' },
-  { title: 'Your data is removed', text: 'Profile, photo, preferences and history are deleted.' },
+  { title: 'Your data is removed', text: 'Profile, photo, diary, workouts, and preferences are deleted.' },
   { title: 'This can’t be undone', text: 'You would need to create a new account.' },
 ] as const;
 
 /** FR-UA-03: permanent deletion after confirming identity. Needs a connection. */
 export function DeleteAccountScreen() {
   const { colors } = useAppTheme();
-  const { deleteAccount } = useSession();
+  const { deleteAccount, hasPassword } = useSession();
   const [password, setPassword] = useState('');
   const [phrase, setPhrase] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isDeleting, setDeleting] = useState(false);
 
-  const canDelete = password.length > 0 && phrase.trim().toUpperCase() === CONFIRM_WORD;
+  const hasValidPhrase = phrase.trim().toUpperCase() === CONFIRM_WORD;
+  const canDelete = hasValidPhrase && (!hasPassword || password.length > 0);
+  const disabledHint = hasPassword
+    ? 'Enter password and type DELETE to unlock'
+    : 'Type DELETE above to unlock';
 
   const handleDelete = async () => {
-    if (!canDelete) return;
+    if (!canDelete || isDeleting) return;
     setError(null);
     setDeleting(true);
     try {
       // On success the session ends and the app returns to the start.
-      await deleteAccount(password);
+      await deleteAccount(hasPassword ? password : undefined);
     } catch (caught) {
       setError(caught instanceof RemoteError ? caught.message : toAuthError(caught).message);
       setDeleting(false);
@@ -44,10 +57,13 @@ export function DeleteAccountScreen() {
     <Screen
       hasNativeHeader
       footer={
-        <AppButton
-          label="Delete my account"
-          variant="destructive"
-          onPress={handleDelete}
+        <HoldToConfirmButton
+          label="Hold to delete account"
+          holdingLabel="Keep holding to permanently delete…"
+          disabledHint={disabledHint}
+          holdDurationMs={1500}
+          icon="delete"
+          onConfirm={() => void handleDelete()}
           isLoading={isDeleting}
           isDisabled={!canDelete}
         />
@@ -60,7 +76,7 @@ export function DeleteAccountScreen() {
         </View>
         <AppText variant="title">Delete your account?</AppText>
         <AppText variant="body" tone="secondary">
-          Records we must keep by law (for example payments) are kept anonymised.
+          This permanently removes your CalNet account and synced data.
         </AppText>
       </Reveal>
 
@@ -82,7 +98,20 @@ export function DeleteAccountScreen() {
 
       <Reveal order={2} style={styles.group}>
         {error ? <FormAlert message={error} /> : null}
-        <AppInput label="Current password" value={password} onChangeText={setPassword} isPassword autoComplete="current-password" />
+        {hasPassword ? (
+          <AppInput
+            label="Current password"
+            value={password}
+            onChangeText={setPassword}
+            isPassword
+            autoComplete="current-password"
+          />
+        ) : (
+          <FormAlert
+            tone="info"
+            message="You signed in with Google. Type DELETE below, then press and hold the button to permanently delete your account."
+          />
+        )}
         <AppInput
           label={`Type ${CONFIRM_WORD} to confirm`}
           value={phrase}
