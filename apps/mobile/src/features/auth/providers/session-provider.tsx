@@ -54,6 +54,8 @@ type SessionContextValue = {
   /** Re-reads the account from the server (after queued changes have synced). */
   refreshAccount: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  requestEmailChange: (newEmail: string) => Promise<void>;
+  verifyEmailChange: (newEmail: string, code: string) => Promise<void>;
   /** Permanently deletes the account (confirms password when `hasPassword` is true). */
   deleteAccount: (password?: string) => Promise<void>;
 
@@ -270,6 +272,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       changePassword: async (currentPassword, newPassword) => {
         await authApi.changePassword(requireAccount().email, currentPassword, newPassword);
+      },
+      requestEmailChange: async (newEmail) => {
+        await authApi.requestEmailChange(newEmail);
+      },
+      verifyEmailChange: async (newEmail, code) => {
+        const updatedUser = await authApi.verifyEmailChangeCode(newEmail, code);
+        setUser(updatedUser);
+        const fresh = await profileApi.loadAccount(updatedUser).catch(() => null);
+        if (fresh && adoptedUserId.current === updatedUser.id) setAccount(fresh);
       },
       deleteAccount: async (password) => {
         const current = requireAccount();
