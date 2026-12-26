@@ -51,6 +51,7 @@ export function PersonalDetailsScreen() {
       allowsEditing: true,
       aspect: [1, 1],
       quality: 0.8,
+      base64: true,
     });
     if (result.canceled || !result.assets[0]) return;
     const asset = result.assets[0];
@@ -64,7 +65,7 @@ export function PersonalDetailsScreen() {
       return;
     }
     try {
-      const commit = await setAvatar(asset.uri, mimeType === 'image/png' ? 'image/png' : 'image/jpeg');
+      const commit = await setAvatar(asset.uri, mimeType === 'image/png' ? 'image/png' : 'image/jpeg', asset.base64 ?? undefined);
       showCommitToast(commit);
     } catch (error) {
       toast.error(error instanceof RemoteError ? error.message : 'Your photo couldn’t be saved.');

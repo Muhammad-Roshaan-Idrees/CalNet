@@ -50,7 +50,7 @@ type SessionContextValue = {
   /** Back to the targets recommended for the current profile. */
   useRecommendedTargets: () => Promise<CommitResult>;
   /** Profile photo from a local file, or null to remove it. */
-  setAvatar: (localUri: string | null, mimeType?: string) => Promise<CommitResult>;
+  setAvatar: (localUri: string | null, mimeType?: string, base64?: string) => Promise<CommitResult>;
   /** Re-reads the account from the server (after queued changes have synced). */
   refreshAccount: () => Promise<void>;
   changePassword: (currentPassword: string, newPassword: string) => Promise<void>;
@@ -260,8 +260,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setAccount(result.account);
         return result.commit;
       },
-      setAvatar: async (localUri, mimeType) => {
-        const result = await profileApi.setAvatar(requireAccount(), localUri, mimeType);
+      setAvatar: async (localUri, mimeType, base64) => {
+        const result = await profileApi.setAvatar(requireAccount(), localUri, mimeType, base64);
         setAccount(result.account);
         return result.commit;
       },

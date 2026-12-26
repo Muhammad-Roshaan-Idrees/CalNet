@@ -36,7 +36,19 @@ export function FoodSheet({ date, initialMeal, entry, initialFood, onSave, onClo
   const { colors } = useAppTheme();
   const router = useRouter();
   const store = useNutritionStore();
-  const entryFood = entry?.foodId ? store.findFood(entry.foodId) : undefined;
+  const foundEntryFood = entry?.foodId ? store.findFood(entry.foodId) : undefined;
+  const entryFood: Food | undefined = foundEntryFood ?? (entry ? {
+    id: entry.foodId ?? entry.id,
+    name: entry.foodName,
+    category: 'snacks',
+    source: entry.source === 'personal' ? 'personal' : 'catalogue',
+    servings: [{
+      id: entry.servingId ?? 'logged',
+      label: entry.servingLabel,
+      grams: null,
+      nutrients: scaleNutrients(entry.nutrients, 1 / (entry.quantity || 1)),
+    }],
+  } : undefined);
   const [food, setFood] = useState<Food | null>(entryFood ?? initialFood ?? null);
   const [servingId, setServingId] = useState<string | null>(entry?.servingId ?? initialFood?.servings[0].id ?? null);
   const [quantity, setQuantity] = useState(entry?.quantity ?? 1);

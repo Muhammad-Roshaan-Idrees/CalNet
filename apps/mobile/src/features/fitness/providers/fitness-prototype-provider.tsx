@@ -703,6 +703,7 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
           const user = authSession?.user;
           if (!user) return;
           const { error } = await supabase.from('body_measurements').insert({
+            id: createUuid(),
             user_id: user.id,
             weight_kg: kg,
             source: 'log',

@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
@@ -15,14 +16,17 @@ type AvatarProps = {
 export function Avatar({ name, imageUrl, size = 64 }: AvatarProps) {
   const { colors } = useAppTheme();
   const shape = { width: size, height: size, borderRadius: size / 2 };
+  const [hasError, setHasError] = useState(false);
+  useEffect(() => { setHasError(false); }, [imageUrl]);
 
-  if (imageUrl) {
+  if (imageUrl && !hasError) {
     return (
       <Image
         source={{ uri: imageUrl }}
         style={[shape, { backgroundColor: colors.surfaceMuted }]}
         contentFit="cover"
         transition={180}
+        onError={() => setHasError(true)}
         accessibilityLabel={`${name || 'Your'} profile photo`}
       />
     );

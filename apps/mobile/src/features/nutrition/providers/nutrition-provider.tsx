@@ -248,7 +248,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
         .from('diary_entries')
         .select(DIARY_ENTRY_COLUMNS)
         .eq('user_id', user.id)
-        .order('logged_at', { ascending: true })
+        .order('logged_at', { ascending: false })
         .limit(500),
       supabase.from('user_foods').select(USER_FOOD_COLUMNS).eq('user_id', user.id).order('name'),
     ]);
@@ -335,11 +335,13 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
           const user = session?.user;
           if (!user) return;
           await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
-          const result = await commitDiaryUpsert(user.id, created.id, [toEntryRow(user.id, created)]);
-          if (result.status === 'saved') toast.success('Meal logged');
-          else if (result.status === 'queued') toast.info('Saved on device');
-          else {
-            toast.error('Could not log food.');
+          try {
+            const result = await commitDiaryUpsert(user.id, created.id, [toEntryRow(user.id, created)]);
+            if (result.status === 'saved') toast.success('Meal logged');
+            else if (result.status === 'queued') toast.info('Saved on device');
+            else { toast.error('Could not log food.'); void refresh(); }
+          } catch {
+            toast.error('Could not log food. Please try again.');
             void refresh();
           }
         })();

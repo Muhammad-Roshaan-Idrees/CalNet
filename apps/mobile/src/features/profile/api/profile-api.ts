@@ -8,7 +8,7 @@ import { clearOutbox, hasPending, type MergeRule } from '@/lib/offline/outbox';
 import { commitChange, registerOutboxHandler, type CommitResult } from '@/lib/offline/sync-engine';
 import { supabase } from '@/lib/supabase/client';
 import type { Json } from '@/lib/supabase/database.types';
-import { toRemoteError } from '@/lib/supabase/remote-error';
+import { RemoteError, toRemoteError } from '@/lib/supabase/remote-error';
 import { createUuid } from '@/lib/uuid';
 
 import {
@@ -97,7 +97,7 @@ type SetupPayload = {
 
 type UpdatePayload = { columns: Record<string, unknown>; measurementId: string | null };
 
-type AvatarPayload = { userId: string; localUri: string | null; mimeType: string };
+type AvatarPayload = { userId: string; localUri: string | null; mimeType: string; base64?: string };
 
 export type SaveResult = { account: Account; commit: CommitResult };
 
@@ -143,8 +143,8 @@ export function withRecommendedTargets(account: Account, changes: AccountChanges
 }
 
 /** Sets (or removes, with null) the profile photo. Shown at once; uploaded when online. */
-export async function setAvatar(account: Account, localUri: string | null, mimeType = 'image/jpeg'): Promise<SaveResult> {
-  const payload: AvatarPayload = { userId: account.id, localUri, mimeType };
+export async function setAvatar(account: Account, localUri: string | null, mimeType = 'image/jpeg', base64?: string): Promise<SaveResult> {
+  const payload: AvatarPayload = { userId: account.id, localUri, mimeType, base64 };
   const commit = await commitChange(account.id, 'profile.avatar', payload, { merge: (_waiting, incoming) => incoming });
   const updated = applyAccountChanges(account, { details: { avatarUrl: localUri } });
   await writeCachedAccount(updated);
@@ -206,14 +206,11 @@ registerOutboxHandler('profile.avatar', async (raw) => {
     const fileName = `avatar-${Date.now()}.${extension}`;
     const path = `${folder}/${fileName}`;
 
-    const formData = new FormData();
-    formData.append('file', {
-      uri: payload.localUri,
-      name: fileName,
-      type: safeMime,
-    } as unknown as Blob);
+    if (!payload.base64) throw new RemoteError('Please choose the photo again.', false);
+    const bytes = base64ToBytes(payload.base64);
 
-    const { error } = await supabase.storage.from(AVATAR_BUCKET).upload(path, formData, {
+    const { error } = await supabase.storage.from(AVATAR_BUCKET).upload(path, bytes, {
+      contentType: safeMime,
       upsert: true,
     });
     if (error) {
@@ -264,4 +261,22 @@ export async function deleteAccount(account: Account): Promise<void> {
   if (error) throw toRemoteError(error, status);
   await clearCachedAccount(account.id);
   await clearOutbox(account.id);
+}
+
+function base64ToBytes(b64: string): Uint8Array {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+  const pad = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+  const out = new Uint8Array((clean.length * 3) / 4 - pad);
+  let p = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = chars.indexOf(clean[i]);
+    const b = chars.indexOf(clean[i + 1]);
+    const c = chars.indexOf(clean[i + 2]);
+    const d = chars.indexOf(clean[i + 3]);
+    out[p++] = (a << 2) | (b >> 4);
+    if (c >= 0 && p < out.length) out[p++] = ((b & 15) << 4) | (c >> 2);
+    if (d >= 0 && p < out.length) out[p++] = ((c & 3) << 6) | d;
+  }
+  return out;
 }

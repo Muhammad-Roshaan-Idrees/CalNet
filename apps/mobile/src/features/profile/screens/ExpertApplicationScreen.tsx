@@ -18,7 +18,7 @@ const PROFESSIONS: readonly { value: Profession; label: string; text: string }[]
 ];
 const SPECIALIZATIONS = ['Weight loss', 'Diabetes', 'Sports nutrition', 'PCOS', 'Strength', 'Rehab', 'Pregnancy', 'Kids'] as const;
 
-type DocumentDraft = { id: string; name: string; uri: string; mimeType: string };
+type DocumentDraft = { id: string; name: string; uri: string; mimeType: string; base64?: string };
 type ApplicationStatus = 'pending' | 'approved' | 'rejected' | 'withdrawn';
 
 type ExistingApplication = {
@@ -45,8 +45,9 @@ export function ExpertApplicationScreen() {
   const loadLatest = useCallback(async () => {
     setLoading(true);
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
     if (!user) {
       setExisting(null);
       setLoading(false);
@@ -77,7 +78,7 @@ export function ExpertApplicationScreen() {
   }, [loadLatest]);
 
   const addDocument = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, base64: true });
     if (result.canceled) return;
     const asset = result.assets[0];
     const mimeType = asset.mimeType === 'image/png' ? 'image/png' : 'image/jpeg';
@@ -87,7 +88,7 @@ export function ExpertApplicationScreen() {
         id: createUuid(),
         name: asset.fileName ?? `Document ${current.length + 1}`,
         uri: asset.uri,
-        mimeType,
+        mimeType, base64: asset.base64 ?? undefined,
       },
     ]);
   };
@@ -102,8 +103,9 @@ export function ExpertApplicationScreen() {
     const uploadedPaths: string[] = [];
     try {
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
+        data: { session },
+      } = await supabase.auth.getSession();
+    const user = session?.user;
       if (!user) throw new Error('Please sign in first.');
 
       for (const doc of documents) {
@@ -111,16 +113,10 @@ export function ExpertApplicationScreen() {
         const fileName = `${doc.id}.${ext}`;
         const storagePath = `${user.id}/${fileName}`;
 
-        const formData = new FormData();
-        formData.append('file', {
-          uri: doc.uri,
-          name: fileName,
-          type: doc.mimeType,
-        } as unknown as Blob);
-
+        if (!doc.base64) throw new Error('Please re-select the document image.');
         const { error: uploadError } = await supabase.storage
           .from('expert-documents')
-          .upload(storagePath, formData, { upsert: false });
+          .upload(storagePath, base64ToBytes(doc.base64), { contentType: doc.mimeType, upsert: false });
         if (uploadError) throw uploadError;
         uploadedPaths.push(storagePath);
       }
@@ -355,3 +351,21 @@ const styles = StyleSheet.create({
   line: { flex: 1, width: 2, marginVertical: SPACING.xs },
   stepText: { flex: 1, paddingBottom: SPACING.xl, gap: 2 },
 });
+
+function base64ToBytes(b64: string): Uint8Array {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+  const pad = clean.endsWith('==') ? 2 : clean.endsWith('=') ? 1 : 0;
+  const out = new Uint8Array((clean.length * 3) / 4 - pad);
+  let p = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const a = chars.indexOf(clean[i]);
+    const b = chars.indexOf(clean[i + 1]);
+    const c = chars.indexOf(clean[i + 2]);
+    const d = chars.indexOf(clean[i + 3]);
+    out[p++] = (a << 2) | (b >> 4);
+    if (c >= 0 && p < out.length) out[p++] = ((b & 15) << 4) | (c >> 2);
+    if (d >= 0 && p < out.length) out[p++] = ((c & 3) << 6) | d;
+  }
+  return out;
+}
