@@ -31,5 +31,7 @@ export function downloadCsv(fileName: string, csv: string) {
 }
 
 export function datedFileName(base: string) {
-  return `calnet-${base}-${new Date().toISOString().slice(0, 10)}.csv`
+  const now = new Date()
+  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+  return `calnet-${base}-${local}.csv`
 }
