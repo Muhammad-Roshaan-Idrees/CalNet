@@ -433,11 +433,16 @@ export function FitnessPrototypeProvider({ children }: { children: ReactNode }) 
             }
           });
 
-          const result = await commitWorkoutSave(user.id, sessionId, sessionRow, setRows);
-          if (result.status === 'saved') toast.success('Workout saved');
-          else if (result.status === 'queued') toast.info('Saved on device');
-          else {
-            toast.error('Could not save workout.');
+          try {
+            const result = await commitWorkoutSave(user.id, sessionId, sessionRow, setRows);
+            if (result.status === 'saved') toast.success('Workout saved');
+            else if (result.status === 'queued') toast.info('Saved on device');
+            else {
+              toast.error('Could not save workout.');
+              void loadAll();
+            }
+          } catch {
+            toast.error('Could not save workout. Please try again.');
             void loadAll();
           }
         })();

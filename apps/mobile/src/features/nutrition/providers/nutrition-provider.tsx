@@ -259,7 +259,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
 
     let nextEntries = stateRef.current.entries;
     if (!pendingDiary && !diaryError && Array.isArray(diaryData)) {
-      nextEntries = diaryData.map(toDiaryEntry);
+      nextEntries = diaryData.map(toDiaryEntry).reverse();
       setEntries(nextEntries);
       setRecentFoodIds(deriveRecentIds(nextEntries));
     }
