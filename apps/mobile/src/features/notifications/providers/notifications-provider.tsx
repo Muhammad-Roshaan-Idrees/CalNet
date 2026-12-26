@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase/client';
 
 import {
   enablePushNotifications,
+  hasSavedPushToken,
   isPushPermissionGranted,
   syncPushTokenIfGranted,
 } from '../lib/push-notifications';
@@ -105,14 +106,25 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   const syncPushStatus = useCallback(async () => {
     const granted = await isPushPermissionGranted();
-    setPushOn(granted);
+    if (!granted) {
+      setPushOn(false);
+      setPushChecked(true);
+      return;
+    }
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user ?? null;
+    const saved = user ? await hasSavedPushToken(user.id) : false;
+    setPushOn(saved);
     setPushChecked(true);
   }, []);
 
   const refresh = useCallback(async () => {
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user ?? null;
     if (!user) {
       setUserId(null);
       setNotifications([]);

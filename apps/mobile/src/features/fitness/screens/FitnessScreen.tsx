@@ -74,7 +74,7 @@ export function FitnessScreen() {
             {Array.from({ length: UPCOMING_DAYS }, (_, index) => {
               const date = addDaysToKey(today, index + 1);
               const plan = planFor(date);
-              const details = plan ? getPlanDetails(plan.id) : null;
+              const details = plan ? getPlanDetails(plan) : null;
               return (
                 <Pressable
                   key={date}
@@ -117,7 +117,7 @@ export function FitnessScreen() {
                 accessibilityLabel={`${plan.name}, open plan`}
                 style={({ pressed }) => [styles.plan, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
               >
-                <MonoLabel>{getPlanDetails(plan.id).type}</MonoLabel>
+                <MonoLabel>{getPlanDetails(plan).type}</MonoLabel>
                 <AppText isNumeric style={[styles.planMinutes, { color: colors.accent }]}>
                   {estimatePlanMinutes(plan)}
                   <AppText variant="footnote" tone="tertiary">
@@ -219,7 +219,7 @@ function ProfileCard() {
         <MonoLabel color={colors.accent}>Get a weekly plan</MonoLabel>
         <AppText variant="heading">Answer 6 quick questions</AppText>
         <AppText variant="callout" tone="secondary">
-          Your goal, free days, equipment and anything that hurts. We build the week around it.
+          Your goal, free days, equipment and anything that hurts. We build starter plans around it.
         </AppText>
         <AppButton label="Start questionnaire" icon="arrowRight" onPress={() => router.push('/fitness/questionnaire')} />
       </View>
@@ -256,6 +256,17 @@ function ProfileCard() {
             </AppText>
           </View>
         ))}
+      </View>
+      <AppText variant="footnote" tone="secondary">
+        Sets your weekly target and starter plans. Tap Retake to rebuild them.
+      </AppText>
+      <View style={{ flexDirection: 'row', gap: SPACING.sm }}>
+        <View style={styles.flex}>
+          <AppButton label="Build a plan" variant="primary" onPress={() => router.push('/fitness/plan')} />
+        </View>
+        <View style={styles.flex}>
+          <AppButton label="Exercises" variant="secondary" onPress={() => router.push('/fitness/exercises')} />
+        </View>
       </View>
     </View>
   );

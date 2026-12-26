@@ -46,7 +46,7 @@ export function TodayWorkoutCard() {
 
   const isRunning = activeWorkout?.plan.id === todaysPlan.id;
   const action = isRunning ? 'Resume' : isTodayDone ? 'Do it again' : 'Start workout';
-  const details = getPlanDetails(todaysPlan.id);
+  const details = getPlanDetails(todaysPlan);
   const names = todaysPlan.exercises.map((item) => findExercise(item.exerciseId)?.name).filter(Boolean);
 
   return (

@@ -5,7 +5,6 @@ import { Platform } from 'react-native';
 
 import { supabase } from '@/lib/supabase/client';
 
-
 // Show notifications even when the app is open in the foreground.
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -34,11 +33,23 @@ async function ensureAndroidChannel(): Promise<void> {
   });
 }
 
+async function fetchExpoPushTokenWithRetry(projectId: string): Promise<string> {
+  try {
+    const res = await Notifications.getExpoPushTokenAsync({ projectId });
+    return res.data;
+  } catch {
+    // Transient network/FCM fetch errors are common on Android; retry once after a short pause.
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    const retryRes = await Notifications.getExpoPushTokenAsync({ projectId });
+    return retryRes.data;
+  }
+}
+
 async function registerCurrentToken(projectId: string): Promise<string | null> {
-  const tokenResponse = await Notifications.getExpoPushTokenAsync({ projectId });
+  const token = await fetchExpoPushTokenWithRetry(projectId);
   const platform = Platform.OS === 'ios' ? 'ios' : 'android';
   const { error } = await supabase.rpc('register_push_token', {
-    p_token: tokenResponse.data,
+    p_token: token,
     p_platform: platform,
   });
   return error ? (error.message ?? 'Could not register this phone for notifications.') : null;
@@ -83,8 +94,14 @@ export async function enablePushNotifications(): Promise<PushEnableResult> {
     if (errMsg) return { ok: false, message: errMsg };
     return { ok: true, tokenSaved: true, message: 'Push notifications turned on' };
   } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : 'Could not get a push token on this build.';
-    return { ok: false, message };
+    const raw = e instanceof Error ? e.message.toLowerCase() : '';
+    const isNetwork = raw.includes('fetch') || raw.includes('network') || raw.includes('timeout');
+    return {
+      ok: false,
+      message: isNetwork
+        ? 'Unable to reach notification servers. Check your connection and try again.'
+        : 'Unable to turn on notifications right now. Please try again.',
+    };
   }
 }
 
@@ -117,11 +134,20 @@ export async function unregisterPushToken(): Promise<void> {
   if (!projectId) return;
 
   try {
-    const { status } = await Notifications.getPermissionsAsync();
-    if (status !== 'granted') return;
     const tokenResponse = await Notifications.getExpoPushTokenAsync({ projectId });
     await supabase.from('push_tokens').delete().eq('token', tokenResponse.data);
   } catch {
     // Non-blocking: never prevent sign-out when offline or when no token exists.
   }
+}
+
+/** Returns true when this signed-in account has at least one push token saved in Supabase. */
+export async function hasSavedPushToken(userId: string): Promise<boolean> {
+  if (Platform.OS === 'web' || !Device.isDevice) return true;
+  const { count, error } = await supabase
+    .from('push_tokens')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId);
+  if (error) return false;
+  return (count ?? 0) > 0;
 }
