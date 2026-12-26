@@ -110,7 +110,11 @@ export function NutritionGoalsScreen() {
                 reason={item.reason}
               />
             ))
-          : null}
+          : (
+              <AppText variant="footnote" tone="secondary">
+                Changes to your daily target will appear here.
+              </AppText>
+            )}
         {sinceDate ? (
           <AppText variant="caption" tone="tertiary">
             Member since {sinceDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
