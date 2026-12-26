@@ -14,7 +14,7 @@ type SectionHeaderProps = {
 export function SectionHeader({ title, actionLabel, onActionPress }: SectionHeaderProps) {
   return (
     <View style={styles.row}>
-      <AppText variant="heading" accessibilityRole="header">
+      <AppText variant="heading" accessibilityRole="header" style={styles.title} numberOfLines={1}>
         {title}
       </AppText>
       {actionLabel && onActionPress ? <AppTextButton label={actionLabel} onPress={onActionPress} /> : null}
@@ -27,7 +27,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: SPACING.sm,
     minHeight: 44,
     marginBottom: -SPACING.sm,
+  },
+  title: {
+    flex: 1,
   },
 });

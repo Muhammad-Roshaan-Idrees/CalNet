@@ -105,12 +105,12 @@ function WeightSection({ period }: { period: Period }) {
             {latest ? `${latest.kg} kg` : '–'}
           </AppText>
           <AppText variant="footnoteStrong" tone={change <= 0 ? 'success' : 'secondary'} isNumeric>
-            {change <= 0 ? '▼' : '▲'} {Math.abs(change).toFixed(1)} kg in {weeks} {weeks === 1 ? 'week' : 'weeks'}
+            {points.length < 2 ? 'Log another weigh-in to track trend' : `${change <= 0 ? '▼' : '▲'} ${Math.abs(change).toFixed(1)} kg in ${weeks} ${weeks === 1 ? 'week' : 'weeks'}`}
           </AppText>
         </View>
         <View style={[styles.pace, { backgroundColor: isOnPace ? colors.accentSoft : colors.warningSoft }]}>
           <AppText variant="caption" style={{ color: isOnPace ? colors.accent : colors.warning }}>
-            {isOnPace ? 'On pace' : 'Behind pace'}
+            {points.length < 2 ? 'First weigh-in' : isOnPace ? 'On pace' : 'Behind pace'}
           </AppText>
         </View>
       </View>

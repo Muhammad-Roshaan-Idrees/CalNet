@@ -9,7 +9,7 @@ import { TodayWorkoutCard } from '@/features/fitness/components/TodayWorkoutCard
 import { useFitnessPrototype } from '@/features/fitness/providers/fitness-prototype-provider';
 import { clampWaterGlasses, loadWaterGlasses, saveWaterGlasses, WATER_GOAL } from '@/features/nutrition/api/water-api';
 import { FoodSheet } from '@/features/nutrition/components/FoodSheet';
-import { getRemainingCalories, MACROS } from '@/features/nutrition/lib/nutrient-math';
+import { getMacroRebalanceHint, getRemainingCalories, MACROS } from '@/features/nutrition/lib/nutrient-math';
 import { DEFAULT_TARGETS } from '@/features/nutrition/lib/nutrition-targets';
 import type { MealType } from '@/features/nutrition/nutrition-types';
 import { useNutritionStore } from '@/features/nutrition/providers/nutrition-provider';
@@ -54,6 +54,7 @@ export function HomeScreen() {
   const today = getTodayKey();
   const targets = account?.targets ?? DEFAULT_TARGETS;
   const totals = store.getTotalsForDate(today);
+  const rebalanceHint = getMacroRebalanceHint(totals, targets);
   const entries = store.getEntriesForDate(today);
   const weightKg = account?.profile?.weightKg ?? DEFAULT_WEIGHT_KG;
   const caloriesLeft = Math.round(getRemainingCalories(totals, targets));
@@ -157,6 +158,13 @@ export function HomeScreen() {
           })}
         </Reveal>
 
+        {rebalanceHint ? (
+          <View style={{ backgroundColor: colors.surface, borderColor: colors.warning, borderWidth: 1, borderRadius: RADIUS.lg, paddingHorizontal: SPACING.md, paddingVertical: SPACING.sm }}>
+            <AppText variant="footnote" style={{ color: colors.textSecondary }}>
+              {rebalanceHint}
+            </AppText>
+          </View>
+        ) : null}
         <Reveal order={1} style={styles.duo}>
           <NextMealCard meal={nextMeal} caloriesLeft={caloriesLeft} onAdd={() => setSheet('food')} />
           <WaterCard date={today} />
@@ -238,7 +246,7 @@ function NextMealCard({ meal, caloriesLeft, onAdd }: { meal: MealType; caloriesL
   const isOver = caloriesLeft < 0;
   const statusText =
     caloriesLeft > 0
-      ? `${caloriesLeft} kcal left today`
+      ? `Aim for a balanced, light option`
       : isOver
         ? `${Math.abs(caloriesLeft)} kcal over today`
         : 'Daily target reached';

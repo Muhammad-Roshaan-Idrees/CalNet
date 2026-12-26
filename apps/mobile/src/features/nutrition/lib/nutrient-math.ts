@@ -54,3 +54,22 @@ export const MACROS: readonly { key: MacroKey; label: string; colorKey: 'protein
 export function getRemainingCalories(consumed: Nutrients, targets: NutritionTargets): number {
   return Math.round(targets.calories - consumed.calories);
 }
+
+export function getMacroRebalanceHint(consumed: Nutrients, targets: NutritionTargets): string | null {
+  const caloriesLeft = Math.round(targets.calories - consumed.calories);
+  if (caloriesLeft <= 0) return null;
+  const fatOver = Math.round(consumed.fatGrams - targets.fatGrams);
+  const carbsOver = Math.round(consumed.carbsGrams - targets.carbsGrams);
+  const proteinLeft = Math.max(0, Math.round(targets.proteinGrams - consumed.proteinGrams));
+  if (fatOver > 0) {
+    const adjustedCarbs = Math.max(0, Math.round((caloriesLeft - proteinLeft * 4) / 4));
+    const extraKcal = fatOver * 9;
+    return `Fat is ${fatOver} g over (+${extraKcal} kcal). Aim for ~${proteinLeft} g protein and ~${adjustedCarbs} g carbs, and keep fats light.`;
+  }
+  if (carbsOver > 0) {
+    const adjustedFat = Math.max(0, Math.round((caloriesLeft - proteinLeft * 4) / 9));
+    const extraKcal = carbsOver * 4;
+    return `Carbs are ${carbsOver} g over (+${extraKcal} kcal). Aim for ~${proteinLeft} g protein and ~${adjustedFat} g fat for the rest of the day.`;
+  }
+  return null;
+}

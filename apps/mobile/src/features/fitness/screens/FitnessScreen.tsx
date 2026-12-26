@@ -130,7 +130,7 @@ export function FitnessScreen() {
                     {plan.name}
                   </AppText>
                   <AppText variant="footnote" tone="secondary" isNumeric>
-                    {plan.exercises.length} exercises
+                    {plan.exercises.length} {plan.exercises.length === 1 ? 'exercise' : 'exercises'}
                   </AppText>
                 </View>
               </Pressable>

@@ -17,8 +17,8 @@ export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snacks';
 export const MEAL_TYPES: readonly { value: MealType; label: string }[] = [
   { value: 'breakfast', label: 'Breakfast' },
   { value: 'lunch', label: 'Lunch' },
-  { value: 'dinner', label: 'Dinner' },
   { value: 'snacks', label: 'Snacks' },
+  { value: 'dinner', label: 'Dinner' },
 ];
 
 export type FoodCategory =

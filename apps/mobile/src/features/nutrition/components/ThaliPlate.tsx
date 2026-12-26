@@ -57,10 +57,16 @@ export function ThaliPlate({ size, totals, targets }: ThaliPlateProps) {
 type MacroProps = { x: number; y: number; size: number; name: string; value: number; target: number; color: string };
 
 function Macro({ name, value, target, ...bowl }: MacroProps) {
+  const { colors } = useAppTheme();
+  const rounded = Math.round(value);
+  const over = rounded - target;
   return (
-    <Bowl {...bowl} progress={target > 0 ? value / target : 0} label={`${name}: ${Math.round(value)} of ${target} grams`}>
+    <Bowl {...bowl} progress={target > 0 ? value / target : 0} label={`${name}: ${rounded} of ${target} grams`}>
       <AppText isNumeric variant="heading">
-        {Math.round(value)} g
+        {rounded} g
+      </AppText>
+      <AppText variant="caption" tone={over > 0 ? undefined : 'secondary'} style={over > 0 ? { color: colors.warning } : undefined}>
+        {over > 0 ? `${over} g over` : `/ ${target} g`}
       </AppText>
       <AppText variant="caption" tone="secondary">
         {name}
