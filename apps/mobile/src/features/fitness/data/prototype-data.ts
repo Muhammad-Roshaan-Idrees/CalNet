@@ -2,6 +2,7 @@ import type { IconName } from '@/components/ui';
 import { addDaysToKey, getTodayKey } from '@/lib/dates';
 
 import type { Equipment, WorkoutPlan } from '../fitness-types';
+import { findExercise } from './exercise-library';
 
 /** Sample content for the UI prototype (SHOW_PROTOTYPE_DATA). The user's own records replace it later. */
 
@@ -207,8 +208,32 @@ export const PLAN_DETAILS: Record<string, { type: string; intensity: Intensity }
   'home-core': { type: 'Core', intensity: 'Light' },
 };
 
-export function getPlanDetails(planId: string): { type: string; intensity: Intensity } {
-  return PLAN_DETAILS[planId] ?? { type: 'Full body', intensity: 'Moderate' };
+export function getPlanDetails(plan: string | WorkoutPlan): { type: string; intensity: Intensity } {
+  if (typeof plan === 'string') {
+    return PLAN_DETAILS[plan] ?? { type: 'Full body', intensity: 'Moderate' };
+  }
+  const known = PLAN_DETAILS[plan.id];
+  if (known) return known;
+
+  const resolved = plan.exercises.map((ex) => findExercise(ex.exerciseId)).filter((ex): ex is NonNullable<typeof ex> => Boolean(ex));
+  if (resolved.length === 0) return { type: 'Full body', intensity: 'Moderate' };
+
+  const groups = new Set(resolved.map((ex) => ex.muscleGroup));
+  const hasUpper = groups.has('chest') || groups.has('back') || groups.has('shoulders') || groups.has('arms');
+  const hasLower = groups.has('legs');
+
+  let type = 'Full body';
+  if (groups.size === 1 && groups.has('core')) type = 'Core';
+  else if (groups.size === 1 && groups.has('cardio')) type = 'Cardio';
+  else if (groups.size === 1 && groups.has('flexibility')) type = 'Mobility';
+  else if (hasLower && !hasUpper) type = 'Lower body';
+  else if (hasUpper && !hasLower) type = 'Upper body';
+
+  const totalSets = plan.exercises.reduce((sum, ex) => sum + ex.sets, 0);
+  const avgMet = resolved.reduce((sum, ex) => sum + ex.metValue, 0) / resolved.length;
+  const intensity: Intensity = totalSets >= 14 || avgMet >= 6.5 ? 'Hard' : totalSets <= 6 && avgMet < 4.5 ? 'Light' : 'Moderate';
+
+  return { type, intensity };
 }
 
 /** Sample weigh-ins as kilograms above the current weight, days ago → offset. */

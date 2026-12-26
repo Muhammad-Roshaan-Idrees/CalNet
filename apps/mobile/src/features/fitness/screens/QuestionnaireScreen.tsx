@@ -15,6 +15,7 @@ import {
   type FitnessProfile,
 } from '../data/prototype-data';
 import { EQUIPMENT_LABELS, type Equipment } from '../fitness-types';
+import { generateStarterPlans } from '../lib/generate-starter-plans';
 import { useFitnessPrototype } from '../providers/fitness-prototype-provider';
 
 const STEPS = ['Goal', 'Experience', 'Time', 'Equipment', 'Limitations', 'Review'] as const;
@@ -25,7 +26,7 @@ const EQUIPMENT_OPTIONS = Object.keys(EQUIPMENT_LABELS) as Equipment[];
 export function QuestionnaireScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const { fitnessProfile, saveFitnessProfile } = useFitnessPrototype();
+  const { fitnessProfile, saveFitnessProfile, savePlan } = useFitnessPrototype();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<FitnessProfile>(fitnessProfile ?? { ...PROTOTYPE_FITNESS_PROFILE, limitations: [], equipment: [] });
   const update = (changes: Partial<FitnessProfile>) => setAnswers((current) => ({ ...current, ...changes }));
@@ -33,7 +34,9 @@ export function QuestionnaireScreen() {
 
   const next = () => {
     if (!isLast) return setStep(step + 1);
-    saveFitnessProfile({ ...answers, notes: answers.notes.trim() });
+    const saved = { ...answers, notes: answers.notes.trim() };
+    saveFitnessProfile(saved);
+    for (const plan of generateStarterPlans(saved)) savePlan(plan);
     router.back();
   };
 

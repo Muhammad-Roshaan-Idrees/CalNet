@@ -74,7 +74,7 @@ export function FitnessScreen() {
             {Array.from({ length: UPCOMING_DAYS }, (_, index) => {
               const date = addDaysToKey(today, index + 1);
               const plan = planFor(date);
-              const details = plan ? getPlanDetails(plan.id) : null;
+              const details = plan ? getPlanDetails(plan) : null;
               return (
                 <Pressable
                   key={date}
@@ -117,7 +117,7 @@ export function FitnessScreen() {
                 accessibilityLabel={`${plan.name}, open plan`}
                 style={({ pressed }) => [styles.plan, { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}
               >
-                <MonoLabel>{getPlanDetails(plan.id).type}</MonoLabel>
+                <MonoLabel>{getPlanDetails(plan).type}</MonoLabel>
                 <AppText isNumeric style={[styles.planMinutes, { color: colors.accent }]}>
                   {estimatePlanMinutes(plan)}
                   <AppText variant="footnote" tone="tertiary">
