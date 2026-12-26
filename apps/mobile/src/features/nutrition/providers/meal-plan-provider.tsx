@@ -52,8 +52,9 @@ export function MealPlanProvider({ children }: { children: ReactNode }) {
 
   const loadPlans = useCallback(async () => {
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user ?? null;
     if (!user) {
       setItems([]);
       setAddedDates(new Set());
@@ -105,8 +106,9 @@ export function MealPlanProvider({ children }: { children: ReactNode }) {
         setItems((current) => [...current, created]);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session },
+          } = await supabase.auth.getSession();
+          const user = session?.user ?? null;
           if (!user) return;
           const uuidFood = asUuid(item.foodId);
           const { error } = await supabase.from('meal_plan_items').insert({

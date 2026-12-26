@@ -234,7 +234,7 @@ registerOutboxHandler('profile.avatar', async (raw) => {
     await supabase.storage
       .from(AVATAR_BUCKET)
       .remove(existing.map((name) => `${folder}/${name}`))
-      .catch(() => {});
+      .catch((err) => { if (__DEV__) console.warn('CalNet: avatar cleanup failed:', err); });
   }
 });
 

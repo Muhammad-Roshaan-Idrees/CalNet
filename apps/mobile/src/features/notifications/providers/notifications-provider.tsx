@@ -112,8 +112,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       return;
     }
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user ?? null;
     const saved = user ? await hasSavedPushToken(user.id) : false;
     setPushOn(saved);
     setPushChecked(true);
@@ -121,8 +122,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     const {
-      data: { user },
-    } = await supabase.auth.getUser();
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user ?? null;
     if (!user) {
       setUserId(null);
       setNotifications([]);

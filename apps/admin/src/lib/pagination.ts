@@ -18,6 +18,6 @@ export function pageRange(page: number, pageSize = DEFAULT_PAGE_SIZE): [from: nu
 
 /** Escapes text for a PostgREST `ilike` filter inside `.or()`. */
 export function ilikePattern(searchText: string) {
-  const cleaned = searchText.trim().replace(/[%_,()\\*]/g, " ").replace(/\s+/g, " ")
+  const cleaned = searchText.replace(/[%_,()\\*]/g, " ").replace(/\s+/g, " ").trim()
   return `*${cleaned}*`
 }

@@ -267,8 +267,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       },
       refreshAccount: async () => {
         if (!user) return;
-        const fresh = await profileApi.loadAccount(user).catch(() => null);
-        if (fresh && adoptedUserId.current === user.id) setAccount(fresh);
+        try {
+          const fresh = await profileApi.loadAccount(user);
+          if (fresh && adoptedUserId.current === user.id) setAccount(fresh);
+        } catch (err: unknown) {
+          const status = typeof err === 'object' && err !== null && 'status' in err ? Number((err as { status?: unknown }).status) : 0;
+          if (status === 401 || status === 403) {
+            await authApi.signOut('local').catch(() => undefined);
+            await adoptUser(null);
+            return;
+          }
+          if (__DEV__) console.warn('CalNet: refreshAccount failed:', err);
+        }
       },
       changePassword: async (currentPassword, newPassword) => {
         await authApi.changePassword(requireAccount().email, currentPassword, newPassword);
