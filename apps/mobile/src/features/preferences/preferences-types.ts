@@ -25,8 +25,6 @@ export const DEFAULT_PREFERENCES: Preferences = {
 export const NOTIFICATION_OPTIONS: readonly { key: NotificationKey; title: string; description: string }[] = [
   { key: 'nutrition', title: 'Nutrition reminders', description: 'Meals and daily targets' },
   { key: 'workouts', title: 'Workout reminders', description: 'Scheduled sessions' },
-  { key: 'consultations', title: 'Consultation updates', description: 'Bookings and appointments' },
-  { key: 'expertMessages', title: 'Expert messages', description: 'Replies from your experts' },
   { key: 'announcements', title: 'Announcements', description: 'News and helpful tips' },
 ];
 

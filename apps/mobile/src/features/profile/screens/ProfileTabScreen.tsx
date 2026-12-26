@@ -86,7 +86,7 @@ export function ProfileTabScreen() {
         <SectionLabel>Settings</SectionLabel>
         <AppCard isList>
           <ListRow title="Preferences" subtitle="Units, appearance, notifications" leadingIcon="sparkles" onPress={() => open('/account/preferences')} />
-          <ListRow title="Notifications" subtitle="Reminders, experts, news" leadingIcon="bell" onPress={() => open('/notifications')} />
+          <ListRow title="Notifications" subtitle="Reminders and updates" leadingIcon="bell" onPress={() => open('/notifications')} />
           <ListRow title="Email address" subtitle={account.email} leadingIcon="mail" onPress={() => open('/account/email')} />
           <ListRow title="Password & security" subtitle="Change password, sessions" leadingIcon="lock" onPress={() => open('/security')} />
         </AppCard>

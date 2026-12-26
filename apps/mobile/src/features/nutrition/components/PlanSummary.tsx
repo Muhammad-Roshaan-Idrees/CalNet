@@ -74,7 +74,7 @@ export function PlanSummary({ plan, goal, isCustom = false }: PlanSummaryProps) 
         <BreakdownRow label="With your activity" value={`${plan.maintenanceKcal.toLocaleString()} kcal`} />
         <BreakdownRow
           label={GOAL_LABEL[goal]}
-          value={goalAdjustment === 0 ? '±0 kcal' : `${goalAdjustment > 0 ? '+' : '−'}${Math.abs(goalAdjustment).toLocaleString()} kcal`}
+          value={goal === 'maintain' && Math.abs(goalAdjustment) <= 10 ? '±0 kcal' : goalAdjustment === 0 ? '±0 kcal' : `${goalAdjustment > 0 ? '+' : '−'}${Math.abs(goalAdjustment).toLocaleString()} kcal`}
           isEmphasized
         />
       </View>

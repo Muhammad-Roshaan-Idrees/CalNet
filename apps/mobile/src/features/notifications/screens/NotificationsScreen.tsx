@@ -187,7 +187,7 @@ function PushCard({ isBusy, onTurnOn }: { isBusy: boolean; onTurnOn: () => void 
           Get reminders on this phone
         </AppText>
         <AppText variant="footnote" style={{ color: colors.onHeroMuted }}>
-          Meal and workout nudges, and replies from your experts.
+          Meal and workout reminders, plus updates from CalNet.
         </AppText>
       </View>
       <Pressable

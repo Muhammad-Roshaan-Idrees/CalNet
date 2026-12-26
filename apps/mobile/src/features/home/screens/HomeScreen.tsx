@@ -335,7 +335,8 @@ function WaterCard({ date }: { date: string }) {
           onPress={() => updateGlasses(glasses - 1)}
           accessibilityRole="button"
           accessibilityLabel="Remove a glass"
-          style={[styles.waterButton, { backgroundColor: colors.surfaceMuted }]}
+          disabled={glasses === 0}
+          style={[styles.waterButton, { backgroundColor: colors.surfaceMuted, opacity: glasses === 0 ? 0.35 : 1 }]}
         >
           <AppIcon name="minus" size={18} color={colors.textSecondary} />
         </Pressable>
