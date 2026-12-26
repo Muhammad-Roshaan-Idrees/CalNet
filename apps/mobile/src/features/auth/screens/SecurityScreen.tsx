@@ -16,7 +16,7 @@ const EMPTY_FORM = { currentPassword: '', password: '', confirmPassword: '' };
 /** Change password (FR-09) and end sessions on this or every device (FR-10, FR-11). */
 export function SecurityScreen() {
   const { colors } = useAppTheme();
-  const { changePassword, signOut, signOutEverywhere } = useSession();
+  const { changePassword, signOut, signOutEverywhere, hasPassword } = useSession();
   const newRef = useRef<TextInputInstance>(null);
   const confirmRef = useRef<TextInputInstance>(null);
   const form = useZodForm(changePasswordSchema, EMPTY_FORM);
@@ -64,6 +64,7 @@ export function SecurityScreen() {
             You’ll stay signed in here; other devices will be signed out.
           </AppText>
         </View>
+        {hasPassword ? (<>
         {message ? <FormAlert tone={message.tone} message={message.text} /> : null}
         <AppInput
           label="Current password"
@@ -106,6 +107,9 @@ export function SecurityScreen() {
           onSubmitEditing={handleChangePassword}
         />
         <AppButton label="Update password" onPress={handleChangePassword} isLoading={isSaving} />
+        </>) : (
+          <FormAlert tone="info" message="You signed in with Google. Manage your password in your Google Account." />
+        )}
       </Reveal>
 
       <View style={[styles.divider, { backgroundColor: colors.border }]} />

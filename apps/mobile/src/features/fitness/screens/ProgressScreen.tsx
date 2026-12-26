@@ -179,7 +179,8 @@ function WeightSection({ period }: { period: Period }) {
 
 function WorkoutsSection({ period }: { period: Period }) {
   const { colors } = useAppTheme();
-  const { sessions } = useFitnessPrototype();
+  const { sessions, fitnessProfile } = useFitnessPrototype();
+  const weeklyGoal = fitnessProfile?.daysPerWeek ?? WEEKLY_SESSION_GOAL;
   const [isRecording, setRecording] = useState(false);
   const today = getTodayKey();
   const monday = addDaysToKey(today, -getWeekdayIndex(fromDateKey(today)));
@@ -200,7 +201,7 @@ function WorkoutsSection({ period }: { period: Period }) {
             isCurrent: index === 3,
           };
         });
-  const goal = period === 'weekly' ? 1 : WEEKLY_SESSION_GOAL;
+  const goal = period === 'weekly' ? 1 : weeklyGoal;
   const scale = Math.max(goal + 1, ...bars.map((bar) => bar.count));
   const total = bars.reduce((sum, bar) => sum + bar.count, 0);
 
@@ -212,7 +213,7 @@ function WorkoutsSection({ period }: { period: Period }) {
           <AppText variant="title" isNumeric>
             {total}
             <AppText variant="callout" tone="secondary">
-              {period === 'weekly' ? ` of ${WEEKLY_SESSION_GOAL} this week` : ' in 4 weeks'}
+              {period === 'weekly' ? ` of ${weeklyGoal} this week` : ' in 4 weeks'}
             </AppText>
           </AppText>
         </View>
@@ -246,7 +247,7 @@ function WorkoutsSection({ period }: { period: Period }) {
       </View>
       {period === 'monthly' ? (
         <AppText variant="caption" tone="tertiary">
-          Dashed line: your goal of {WEEKLY_SESSION_GOAL} a week
+          Dashed line: your goal of {weeklyGoal} a week
         </AppText>
       ) : null}
       {isRecording ? <RecordWorkoutSheet onClose={() => setRecording(false)} /> : null}
