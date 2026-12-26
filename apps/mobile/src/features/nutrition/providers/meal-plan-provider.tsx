@@ -7,7 +7,6 @@ import { createUuid } from '@/lib/uuid';
 import type { MealType } from '../nutrition-types';
 import { useNutritionStore, type NewDiaryEntry } from './nutrition-provider';
 
-const db = supabase as any;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const asUuid = (id: string | null | undefined) => (id && UUID_RE.test(id) ? id : null);
 
@@ -62,8 +61,8 @@ export function MealPlanProvider({ children }: { children: ReactNode }) {
     }
 
     const [{ data: planItems }, { data: planDays }] = await Promise.all([
-      db.from('meal_plan_items').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
-      db.from('meal_plan_days').select('plan_date, added_to_diary_at').eq('user_id', user.id),
+      supabase.from('meal_plan_items').select('*').eq('user_id', user.id).order('created_at', { ascending: true }),
+      supabase.from('meal_plan_days').select('plan_date, added_to_diary_at').eq('user_id', user.id),
     ]);
 
     if (Array.isArray(planItems)) setItems(planItems.map(toPlannedItem));
@@ -110,7 +109,7 @@ export function MealPlanProvider({ children }: { children: ReactNode }) {
           } = await supabase.auth.getUser();
           if (!user) return;
           const uuidFood = asUuid(item.foodId);
-          const { error } = await db.from('meal_plan_items').insert({
+          const { error } = await supabase.from('meal_plan_items').insert({
             id: created.id,
             user_id: user.id,
             plan_date: item.date,
@@ -136,7 +135,7 @@ export function MealPlanProvider({ children }: { children: ReactNode }) {
       removeItem: (date, id) => {
         setItems((current) => current.filter((item) => !(item.date === date && item.id === id)));
         void (async () => {
-          const { error } = await db.from('meal_plan_items').delete().eq('id', id);
+          const { error } = await supabase.from('meal_plan_items').delete().eq('id', id);
           if (error) {
             toast.error('Could not remove meal plan item.');
             void loadPlans();
@@ -151,7 +150,7 @@ export function MealPlanProvider({ children }: { children: ReactNode }) {
           ...current.filter((item) => item.date === from).map((item) => ({ ...item, id: createUuid(), date: to })),
         ]);
         void (async () => {
-          const { error } = await db.rpc('copy_meal_plan', { p_from: from, p_to: to });
+          const { error } = await supabase.rpc('copy_meal_plan', { p_from: from, p_to: to });
           if (error) {
             toast.error('Could not copy meal plan.');
           } else {
@@ -163,7 +162,7 @@ export function MealPlanProvider({ children }: { children: ReactNode }) {
       markAddedToDiary: (date) => {
         setAddedDates((current) => new Set(current).add(date));
         void (async () => {
-          const { error } = await db.rpc('add_meal_plan_to_diary', { p_date: date });
+          const { error } = await supabase.rpc('add_meal_plan_to_diary', { p_date: date });
           if (error) {
             toast.error('Could not add meal plan to diary.');
             await loadPlans();

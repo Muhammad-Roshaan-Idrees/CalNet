@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "292000523187",
+    "project_id": "calnet-516407",
+    "storage_bucket": "calnet-516407.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:292000523187:android:73c63def0fab00645da1c6",
+        "android_client_info": {
+          "package_name": "com.calnet.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAnCegKYOFOHgZ7WFGqXLCrULDcDyNe7oc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

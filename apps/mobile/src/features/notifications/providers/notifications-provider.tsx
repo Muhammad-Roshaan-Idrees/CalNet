@@ -12,7 +12,6 @@ import {
   syncPushTokenIfGranted,
 } from '../lib/push-notifications';
 
-const db = supabase as any;
 
 export type NotificationKind = 'reminder' | 'achievement' | 'expert' | 'announcement' | 'security';
 
@@ -122,7 +121,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
     setUserId(user.id);
     setLoading(true);
-    const { data, error } = await db
+    const { data, error } = await supabase
       .from('notifications')
       .select('id, kind, title, body, link, is_read, created_at')
       .order('created_at', { ascending: false })
@@ -195,7 +194,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         setNotifications((current) =>
           current.map((item) => (item.id === notificationId ? { ...item, isRead: true } : item)),
         );
-        void db.rpc('mark_notifications_read', { p_ids: [notificationId] });
+        void supabase.rpc('mark_notifications_read', { p_ids: [notificationId] });
       }
 
       void refresh();
@@ -253,7 +252,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       setNotifications((current) => current.map((item) => (item.id === id ? { ...item, isRead: true } : item)));
       void (async () => {
-        const { error } = await db.rpc('mark_notifications_read', { p_ids: [id] });
+        const { error } = await supabase.rpc('mark_notifications_read', { p_ids: [id] });
         if (error) {
           toast.error('Could not mark notification as read.');
           void refresh();
@@ -266,7 +265,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const markAllRead = useCallback(() => {
     setNotifications((current) => current.map((item) => ({ ...item, isRead: true })));
     void (async () => {
-      const { error } = await db.rpc('mark_notifications_read', { p_ids: null });
+      const { error } = await supabase.rpc('mark_notifications_read', { p_ids: undefined });
       if (error) {
         toast.error('Could not mark notifications as read.');
         void refresh();
@@ -280,7 +279,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     (id: string) => {
       setNotifications((current) => current.filter((item) => item.id !== id));
       void (async () => {
-        const { error } = await db.from('notifications').delete().eq('id', id);
+        const { error } = await supabase.from('notifications').delete().eq('id', id);
         if (error) {
           toast.error('Could not delete notification.');
           void refresh();

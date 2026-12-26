@@ -396,7 +396,7 @@ function StrengthSection() {
 
   useEffect(() => {
     void (async () => {
-      const { data } = await (supabase as any)
+      const { data } = await supabase
         .from('fit_personal_records')
         .select('exercise_slug, exercise_name, weight_kg, reps, duration_seconds, session_date')
         .limit(10);

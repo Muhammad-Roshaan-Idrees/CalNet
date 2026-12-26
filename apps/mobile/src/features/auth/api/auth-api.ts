@@ -1,4 +1,4 @@
-import type { Session } from '@supabase/supabase-js';
+import type { Session, User } from '@supabase/supabase-js';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 
 import { isSupabaseConfigured, supabase } from '@/lib/supabase/client';
@@ -165,7 +165,7 @@ export async function setNewPassword(password: string): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------------------
-// Signed-in account security (FR-09, FR-10, FR-11)
+// Signed-in account security (FR-02, FR-09, FR-10, FR-11)
 // ---------------------------------------------------------------------------------------
 
 export async function confirmPassword(email: string, password: string): Promise<void> {
@@ -185,6 +185,24 @@ export async function changePassword(email: string, currentPassword: string, new
   const { error } = await supabase.auth.updateUser({ password: newPassword });
   if (error) throw toAuthError(error);
   await supabase.auth.signOut({ scope: 'others' });
+}
+
+export async function requestEmailChange(newEmail: string): Promise<void> {
+  assertConfigured();
+  const { error } = await supabase.auth.updateUser({ email: normalizeEmail(newEmail) });
+  if (error) throw toAuthError(error);
+}
+
+export async function verifyEmailChangeCode(newEmail: string, code: string): Promise<User> {
+  assertConfigured();
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: normalizeEmail(newEmail),
+    token: code,
+    type: 'email_change',
+  });
+  if (error) throw toAuthError(error);
+  if (!data.user) throw new AuthError(AUTH_MESSAGES['invalid-code'], 'invalid-code');
+  return data.user;
 }
 
 /**
