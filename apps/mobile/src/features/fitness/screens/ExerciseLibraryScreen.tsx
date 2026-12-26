@@ -112,7 +112,7 @@ export function ExerciseLibraryScreen() {
         if (!active) return;
 
         if (error) {
-          setSyncError('Showing saved exercises — could not refresh from server.');
+          setSyncError('Unable to refresh exercises. Showing saved list.');
           return;
         }
 

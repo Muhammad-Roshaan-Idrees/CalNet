@@ -4,11 +4,17 @@ import { useToast } from '@/components/ui';
 import { supabase } from '@/lib/supabase/client';
 import { createUuid } from '@/lib/uuid';
 
+import {
+  commitDiaryDelete,
+  commitDiaryUpsert,
+  hasPendingDiary,
+  readCachedNutrition,
+  writeCachedNutrition,
+} from '../api/nutrition-offline';
 import { FOOD_CATALOGUE } from '../data/food-catalogue';
 import { roundNutrients, scaleNutrients, sumNutrients } from '../lib/nutrient-math';
 import type { DiaryEntry, Food, FoodCategory, MealType, Nutrients, Serving } from '../nutrition-types';
 
-const db = supabase as any;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const asUuid = (id: string | null | undefined) => (id && UUID_RE.test(id) ? id : null);
 
@@ -117,7 +123,7 @@ function toCatalogFood(row: any): Food {
   };
 }
 
-function toEntryRow(userId: string, entry: DiaryEntry) {
+function toEntryRow(userId: string, entry: DiaryEntry): Record<string, unknown> {
   const uuidFood = asUuid(entry.foodId);
   return {
     id: entry.id,
@@ -149,6 +155,15 @@ function toUserFoodServings(food: Food) {
   }));
 }
 
+function deriveRecentIds(list: DiaryEntry[]): string[] {
+  const recent: string[] = [];
+  for (let i = list.length - 1; i >= 0 && recent.length < 8; i -= 1) {
+    const fid = list[i].foodId;
+    if (fid && !recent.includes(fid)) recent.push(fid);
+  }
+  return recent;
+}
+
 export function NutritionStoreProvider({ children }: { children: ReactNode; shouldSeedDemoData?: boolean }) {
   const toast = useToast();
   const [entries, setEntries] = useState<DiaryEntry[]>([]);
@@ -156,6 +171,15 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
   const [catalogFoods, setCatalogFoods] = useState<Food[]>(() => [...FOOD_CATALOGUE]);
   const [recentFoodIds, setRecentFoodIds] = useState<string[]>([]);
   const lastErrorAtRef = useRef(0);
+  const stateRef = useRef<{ entries: DiaryEntry[]; personalFoods: Food[]; catalogFoods: Food[] }>({
+    entries: [],
+    personalFoods: [],
+    catalogFoods: [...FOOD_CATALOGUE],
+  });
+
+  useEffect(() => {
+    stateRef.current = { entries, personalFoods, catalogFoods };
+  }, [entries, personalFoods, catalogFoods]);
 
   const reportSyncError = useCallback(
     (message: string) => {
@@ -167,19 +191,50 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
     [toast],
   );
 
-  const refresh = useCallback(async () => {
-    const [{ data: catalogData, error: catalogError }, { data: authData }] = await Promise.all([
-      db.from('catalog_foods').select(CATALOG_FOOD_COLUMNS).eq('is_published', true).order('name'),
-      supabase.auth.getUser(),
-    ]);
+  const persistCache = useCallback(async (userId: string, nextEntries: DiaryEntry[], nextPersonal: Food[], nextCatalog: Food[]) => {
+    await writeCachedNutrition(userId, {
+      entries: nextEntries,
+      personalFoods: nextPersonal,
+      catalogFoods: nextCatalog,
+    });
+  }, []);
 
-    if (catalogError) {
-      reportSyncError('Could not refresh food catalogue.');
-    } else if (Array.isArray(catalogData) && catalogData.length > 0) {
-      setCatalogFoods(catalogData.map(toCatalogFood));
+  const refresh = useCallback(async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user ?? null;
+
+    if (user) {
+      const cached = await readCachedNutrition(user.id);
+      if (cached) {
+        if (stateRef.current.entries.length === 0 && cached.entries.length > 0) {
+          setEntries(cached.entries);
+          setRecentFoodIds(deriveRecentIds(cached.entries));
+        }
+        if (stateRef.current.personalFoods.length === 0 && cached.personalFoods.length > 0) {
+          setPersonalFoods(cached.personalFoods);
+        }
+        if (cached.catalogFoods.length > 0) {
+          setCatalogFoods(cached.catalogFoods);
+        }
+      }
     }
 
-    const user = authData.user;
+    const { data: catalogData, error: catalogError } = await supabase
+      .from('catalog_foods')
+      .select(CATALOG_FOOD_COLUMNS)
+      .eq('is_published', true)
+      .order('name');
+
+    let nextCatalog = stateRef.current.catalogFoods;
+    if (catalogError) {
+      reportSyncError('Offline. Showing saved foods.');
+    } else if (Array.isArray(catalogData) && catalogData.length > 0) {
+      nextCatalog = catalogData.map(toCatalogFood);
+      setCatalogFoods(nextCatalog);
+    }
+
     if (!user) {
       setEntries([]);
       setPersonalFoods([]);
@@ -187,35 +242,36 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
       return;
     }
 
+    const pendingDiary = await hasPendingDiary(user.id);
     const [{ data: diaryData, error: diaryError }, { data: userFoodsData, error: userFoodsError }] = await Promise.all([
-      db
+      supabase
         .from('diary_entries')
         .select(DIARY_ENTRY_COLUMNS)
         .eq('user_id', user.id)
         .order('logged_at', { ascending: true })
         .limit(500),
-      db.from('user_foods').select(USER_FOOD_COLUMNS).eq('user_id', user.id).order('name'),
+      supabase.from('user_foods').select(USER_FOOD_COLUMNS).eq('user_id', user.id).order('name'),
     ]);
 
     if (diaryError || userFoodsError) {
-      reportSyncError('Could not refresh your nutrition diary.');
+      reportSyncError('Offline. Showing saved diary.');
     }
 
-    if (!diaryError && Array.isArray(diaryData)) {
-      const mapped = diaryData.map(toDiaryEntry);
-      setEntries(mapped);
-      const recent: string[] = [];
-      for (let i = mapped.length - 1; i >= 0 && recent.length < 8; i -= 1) {
-        const fid = mapped[i].foodId;
-        if (fid && !recent.includes(fid)) recent.push(fid);
-      }
-      setRecentFoodIds(recent);
+    let nextEntries = stateRef.current.entries;
+    if (!pendingDiary && !diaryError && Array.isArray(diaryData)) {
+      nextEntries = diaryData.map(toDiaryEntry);
+      setEntries(nextEntries);
+      setRecentFoodIds(deriveRecentIds(nextEntries));
     }
 
+    let nextPersonal = stateRef.current.personalFoods;
     if (!userFoodsError && Array.isArray(userFoodsData)) {
-      setPersonalFoods(userFoodsData.map(toPersonalFood));
+      nextPersonal = userFoodsData.map(toPersonalFood);
+      setPersonalFoods(nextPersonal);
     }
-  }, [reportSyncError]);
+
+    await persistCache(user.id, nextEntries, nextPersonal, nextCatalog);
+  }, [persistCache, reportSyncError]);
 
   useEffect(() => {
     let active = true;
@@ -269,89 +325,109 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
       findFood,
       addEntry: (entry) => {
         const created: DiaryEntry = { ...entry, id: createUuid(), loggedAt: new Date().toISOString() };
-        setEntries((current) => [...current, created]);
+        const nextEntries = [...stateRef.current.entries, created];
+        setEntries(nextEntries);
         rememberRecentFood(entry.foodId);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session },
+          } = await supabase.auth.getSession();
+          const user = session?.user;
           if (!user) return;
-          const { error } = await db.from('diary_entries').upsert(toEntryRow(user.id, created));
-          if (error) {
+          await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
+          const result = await commitDiaryUpsert(user.id, created.id, [toEntryRow(user.id, created)]);
+          if (result.status === 'saved') toast.success('Meal logged');
+          else if (result.status === 'queued') toast.info('Saved on device');
+          else {
             toast.error('Could not log food.');
             void refresh();
-          } else {
-            toast.success('Meal logged');
           }
         })();
       },
       addEntries: (newEntries) => {
         const loggedAt = new Date().toISOString();
         const created = newEntries.map((entry) => ({ ...entry, id: createUuid(), loggedAt }));
-        setEntries((current) => [...current, ...created]);
+        if (created.length === 0) return;
+        const nextEntries = [...stateRef.current.entries, ...created];
+        setEntries(nextEntries);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
-          if (!user || created.length === 0) return;
-          const { error } = await db.from('diary_entries').upsert(created.map((item) => toEntryRow(user.id, item)));
-          if (error) {
+            data: { session },
+          } = await supabase.auth.getSession();
+          const user = session?.user;
+          if (!user) return;
+          await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
+          const result = await commitDiaryUpsert(
+            user.id,
+            created[0].id,
+            created.map((item) => toEntryRow(user.id, item)),
+          );
+          if (result.status === 'saved') toast.success('Meals logged');
+          else if (result.status === 'queued') toast.info('Saved on device');
+          else {
             toast.error('Could not log foods.');
             void refresh();
-          } else {
-            toast.success('Meals logged');
           }
         })();
       },
       updateEntry: (entryId, changes) => {
         let updated: DiaryEntry | undefined;
-        setEntries((current) =>
-          current.map((entry) => {
-            if (entry.id !== entryId) return entry;
-            updated = { ...entry, ...changes };
-            return updated;
-          }),
-        );
+        const nextEntries = stateRef.current.entries.map((entry) => {
+          if (entry.id !== entryId) return entry;
+          updated = { ...entry, ...changes };
+          return updated;
+        });
+        setEntries(nextEntries);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session },
+          } = await supabase.auth.getSession();
+          const user = session?.user;
           if (!user || !updated) return;
-          const { error } = await db.from('diary_entries').upsert(toEntryRow(user.id, updated));
-          if (error) {
+          await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
+          const result = await commitDiaryUpsert(user.id, updated.id, [toEntryRow(user.id, updated)]);
+          if (result.status === 'saved') toast.success('Entry updated');
+          else if (result.status === 'queued') toast.info('Updated on device');
+          else {
             toast.error('Could not update entry.');
             void refresh();
-          } else {
-            toast.success('Entry updated');
           }
         })();
       },
       deleteEntry: (entryId) => {
-        setEntries((current) => current.filter((entry) => entry.id !== entryId));
+        const nextEntries = stateRef.current.entries.filter((entry) => entry.id !== entryId);
+        setEntries(nextEntries);
         void (async () => {
-          const { error } = await db.from('diary_entries').delete().eq('id', entryId);
-          if (error) {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
+          const user = session?.user;
+          if (!user) return;
+          await persistCache(user.id, nextEntries, stateRef.current.personalFoods, stateRef.current.catalogFoods);
+          const result = await commitDiaryDelete(user.id, entryId);
+          if (result.status === 'saved') toast.success('Entry deleted');
+          else if (result.status === 'queued') toast.info('Removed on device');
+          else {
             toast.error('Could not delete entry.');
             void refresh();
-          } else {
-            toast.success('Entry deleted');
           }
         })();
       },
       savePersonalFood: (food) => {
         const id = asUuid(food.id) ?? createUuid();
         const normalized: Food = { ...food, id, source: 'personal' };
-        setPersonalFoods((current) =>
-          current.some((existing) => existing.id === id)
-            ? current.map((existing) => (existing.id === id ? normalized : existing))
-            : [normalized, ...current],
-        );
+        const nextPersonal = stateRef.current.personalFoods.some((existing) => existing.id === id)
+          ? stateRef.current.personalFoods.map((existing) => (existing.id === id ? normalized : existing))
+          : [normalized, ...stateRef.current.personalFoods];
+        setPersonalFoods(nextPersonal);
         void (async () => {
           const {
-            data: { user },
-          } = await supabase.auth.getUser();
+            data: { session },
+          } = await supabase.auth.getSession();
+          const user = session?.user;
           if (!user) return;
-          const { error } = await db.from('user_foods').upsert({
+          await persistCache(user.id, stateRef.current.entries, nextPersonal, stateRef.current.catalogFoods);
+          const { error } = await supabase.from('user_foods').upsert({
             id: normalized.id,
             user_id: user.id,
             name: normalized.name.trim(),
@@ -367,11 +443,17 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
         })();
       },
       deletePersonalFood: (foodId) => {
-        setPersonalFoods((current) => current.filter((food) => food.id !== foodId));
+        const nextPersonal = stateRef.current.personalFoods.filter((food) => food.id !== foodId);
+        setPersonalFoods(nextPersonal);
         setRecentFoodIds((current) => current.filter((id) => id !== foodId));
         if (asUuid(foodId)) {
           void (async () => {
-            const { error } = await db.from('user_foods').delete().eq('id', foodId);
+            const {
+              data: { session },
+            } = await supabase.auth.getSession();
+            const user = session?.user;
+            if (user) await persistCache(user.id, stateRef.current.entries, nextPersonal, stateRef.current.catalogFoods);
+            const { error } = await supabase.from('user_foods').delete().eq('id', foodId);
             if (error) {
               toast.error('Could not delete food.');
               void refresh();
@@ -382,7 +464,7 @@ export function NutritionStoreProvider({ children }: { children: ReactNode; shou
         }
       },
     };
-  }, [entries, personalFoods, catalogFoods, recentFoodIds, refresh, findFood, rememberRecentFood, toast]);
+  }, [entries, personalFoods, catalogFoods, recentFoodIds, refresh, findFood, rememberRecentFood, persistCache, toast]);
 
   return <NutritionStoreContext value={value}>{children}</NutritionStoreContext>;
 }

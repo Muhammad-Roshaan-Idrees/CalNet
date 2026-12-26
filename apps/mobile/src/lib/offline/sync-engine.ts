@@ -92,7 +92,7 @@ export async function commitChange(
   if (await hasPending(userId)) {
     await enqueue(userId, kind, payload, options.merge);
     void flushOutbox(userId);
-    return { status: 'queued', reason: 'Waiting for earlier changes to sync.' };
+    return { status: 'queued', reason: 'aaiting for earlier changes to sync.' };
   }
 
   try {

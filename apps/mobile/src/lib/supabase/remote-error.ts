@@ -27,10 +27,10 @@ export function toRemoteError(error: unknown, status?: number): RemoteError {
   if (__DEV__) console.warn(`CalNet: Supabase request failed (${status ?? '?'}/${code ?? '-'}): ${message}`);
 
   if (isConnectionFailure(message, status)) {
-    return new RemoteError('Saved on this phone. It will sync when you’re back online.', true, code);
+    return new RemoteError('Saved on your device.', true, code);
   }
   if (status !== undefined && (status >= 500 || status === 408 || status === 429)) {
-    return new RemoteError('CalNet’s server is busy. Your change will sync shortly.', true, code);
+    return new RemoteError('Server is busy. Saved on your device.', true, code);
   }
   if (code && USER_FACING_CODES.has(code) && message) return new RemoteError(message, false, code);
   if (code === 'PGRST202' || code === '42883') {
